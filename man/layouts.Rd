@@ -2,172 +2,34 @@
 % Please edit documentation in R/layout.R
 \name{layouts}
 \alias{layouts}
-\alias{layout_diffusion}
-\alias{layout_compact}
-\alias{layout_slice}
-\alias{layout_shape}
-\alias{layout_repair}
 \title{Layouts of hexagons}
-\usage{
-layout_diffusion(
-  group = NULL,
-  gap = 0.1,
-  cartogram = 0.75,
-  resolution = 256,
-  proximity = 0.1
-)
-
-layout_compact(group = NULL, gap = 0.1, anchor = NULL)
-
-layout_slice(group = NULL, gap = 0.1, tree = NULL, anchor = NULL)
-
-layout_shape(
-  group = NULL,
-  gap = 0.1,
-  shape = 0.4,
-  resolution = 256,
-  iterations = 30
-)
-
-layout_repair(layout, iterations = 30, border = 0)
-}
-\arguments{
-\item{group}{The groups of regions to keep together (e.g. states), as a
-column of the map given unquoted (\code{state}) or as a string (\code{"state"}),
-or as a vector with one value for each region. Nested groups are
-separated by \code{/}, outermost first (\code{state / region}). See the Groups
-section. Without groups (or if \code{group} evaluates to \code{NULL}), all regions
-form one group.}
-
-\item{gap}{The width of the gap between groups, as a fraction of the
-hexagon width, from 0 to 1, or a vector with one for each level of nested
-groups (outermost first). The hexagons along group borders are trimmed to
-make this gap, so they are slightly smaller than other hexagons.}
-
-\item{cartogram}{For \code{layout_diffusion()}, how far to warp the map, from 0
-(keep the outline of the map, squeezing groups into it) to 1 (make each
-group's area proportional to its number of regions, distorting the
-outline). Each group's area is warped to
-\code{area^(1 - cartogram) * size^cartogram}, where \code{size} is its area in
-proportion to its number of regions.}
-
-\item{resolution}{For \code{layout_shape()} and \code{layout_diffusion()}, the
-width of the grid used to find the diffusion cartogram, in cells (at
-least 16). Larger grids are more accurate for small groups but slower.}
-
-\item{proximity}{For \code{layout_diffusion()}, how much to keep each group's
-hexagons near its regions, from 0 upwards. Unless \code{cartogram = 1}, groups
-don't cover the area their regions need, so hexagons pass from group to
-group. Each hexagon is given to groups by its squared distance to the
-group's warped shape plus \code{proximity} times its squared distance to the
-group's nearest region, so that a group gives up the hexagons far from
-its regions (e.g. outback rather than near its cities). With 0, only the
-shapes are used.}
-
-\item{anchor}{For \code{layout_compact()} and \code{layout_slice()}, a data frame
-with columns \code{group} (the names of outermost groups), \code{x} and \code{y} giving
-positions (in the coordinates of
-the map, after any transformation by the \code{crs} argument of \code{\link[=hexmap]{hexmap()}}) to
-use in place of the centroids of some groups when arranging them. For
-example, moving a group's anchor east of its neighbour places its block
-on the east side of that neighbour. The inner groups of an anchored
-group move with it.}
-
-\item{tree}{For \code{layout_slice()}, the order in which the outermost groups
-are cut apart, as a nested list of group names. Each list is cut into its elements,
-along whichever axis best separates them, and each character vector of
-several groups is cut automatically. For example,
-\code{list("WA", list(list("NT", "SA"), list("QLD", "NSW", "VIC")))} first
-separates WA from the other states, then NT and SA from the eastern
-states. Every group must appear exactly once. Each group is then cut
-into its inner groups automatically.}
-
-\item{shape}{For \code{layout_shape()}, how far to restore each group's own
-shape after warping the map into a cartogram, from 0 (the cartogram) to 1
-(a scaled copy of each group's shape). Larger values keep groups more
-recognisable, but values above about 0.5 can fold the map.}
-
-\item{iterations}{For \code{layout_shape()} and \code{layout_repair()}, the
-number of swaps of hexagons between groups to try, per region and for
-each level of groups, when adjusting the borders between groups (from 0
-upwards). More iterations are slower, but more likely to make every
-group touch as on the map. With 0, the borders aren't adjusted.}
-
-\item{layout}{For \code{layout_repair()}, the layout to repair, such as
-\code{layout_compact()}.}
-
-\item{border}{For \code{layout_repair()}, how much to keep each region's
-distance to borders (the coast and each other group) when placing it,
-relative to keeping its position, from 0 upwards. Distances are measured
-from each region's polygon, in hexagon widths, and only up to 3 widths,
-so only regions near a border are held to it. With \code{border = 1}, a region
-one hexagon further from a border than on the map is as bad as a region
-one hexagon from its position. Larger values keep borders at the expense
-of the order of regions within groups. With 0, only regions of groups
-whose hexagons changed are placed again.}
-}
 \value{
 A layout function, for the \code{layout} argument of \code{\link[=hexmap]{hexmap()}}.
 }
 \description{
 These functions create a layout for the \code{layout} argument of \code{\link[=hexmap]{hexmap()}},
 which arranges the hexagons, and the hexagons of each group of regions
-(e.g. state), given by \code{group} as in \code{layout_shape(state)}. Groups
-usually need a very different area of hexagons than they cover on
-the map (e.g. densely populated states have many small regions), so the
-map has to be distorted, and each layout distorts it differently. See
-\code{vignette("layouts")} for how they compare.
+(e.g. state). Groups usually need a very different area of hexagons than
+they cover on the map (e.g. densely populated states have many small
+regions), so the map has to be distorted, and each layout distorts it
+differently. See \code{vignette("layouts")} for how they compare.
 }
 \details{
-Without groups, all regions form a single group, which every layout keeps
-close to the outline of the map, except \code{layout_compact()}, which draws it
-as one compact block, and \code{layout_slice()}, which draws each landmass as a
-rectangle of hexagons. \code{layout_diffusion()} then places each region on
-the hexagon that minimises the total squared displacement of all regions,
-so no two regions swap their relative position.
 \itemize{
-\item \code{layout_shape()} (the default) lays out the groups first, then the
-regions within each group. The groups are warped by a diffusion cartogram,
-blended towards a scaled copy of each group's own shape (by \code{shape}), so
-that groups keep their shapes while still touching their neighbours, at
-the expense of the outline of the whole map. The hexagons are split
-between groups nearest to these shapes, keeping groups with little coast
-(such as the ACT) off the edge of the hexagons, and the borders between
-groups are adjusted (by simulated annealing) so that groups touch as they
-do on the map. Regions are then placed within each group by matching the
-spread of the group on the map to the spread of its hexagons, so each
-group's regions keep their positions within it.
-\item \code{layout_diffusion()} warps the map with a diffusion cartogram (Gastner &
-Newman, 2004), which grows or shrinks each group while keeping its shape
-and its borders with other groups. The hexagons tile the warped map, and
-are split between groups along the warped borders. \code{cartogram} sets how
-far the map is warped: with \code{cartogram = 0} the outline of the map is
-kept and groups are squeezed into it, while with \code{cartogram = 1} the area
-of each group is proportional to its number of regions and the outline is
-distorted to fit.
-\item \code{layout_compact()} draws each group as a compact block of hexagons, in
-the style of hand drawn election maps. Each group is treated as a circle
-with the area of its hexagons, and the circles are arranged so that
-neighbouring groups keep their direction from each other (weighting
-longer shared borders more), then packed together without overlapping.
-\item \code{layout_slice()} lays out groups as a spatial treemap (Wood & Dykes,
-2008), so that the borders between groups are long straight lines. Each
-landmass is drawn as a rectangle of hexagons, which is recursively cut in
-two between rows or columns of hexagons, giving each side exactly the
-hexagons of its groups. Each cut is chosen so that neighbouring groups
-keep their relative position (e.g. one above the other for a horizontal
-cut) and pieces don't become thin.
+\item \code{\link[=layout_shape]{layout_shape()}} (the default) lays out the groups first, then the
+regions within each group, so that each group keeps its own shape.
+\item \code{\link[=layout_diffusion]{layout_diffusion()}} warps the map with a diffusion cartogram, keeping
+more of the outline of the map.
+\item \code{\link[=layout_compact]{layout_compact()}} draws each group as a compact block of hexagons.
+\item \code{\link[=layout_slice]{layout_slice()}} cuts the map into groups with straight borders.
+\item \code{\link[=layout_repair]{layout_repair()}} adjusts the borders of any other layout, so that
+groups touch where they share a border on the map.
 }
 
-\code{layout_repair()} wraps any layout (and uses its groups) to then adjust the
-borders between groups, so that groups touch where they share a border on the map, and
-don't touch where they don't. Pairs of hexagons are swapped across group
-borders (by simulated annealing), which keeps the hexagons of the layout,
-and keeps each group's hexagons contiguous and compact. Repairing a slice
-layout bends its straight borders. With \code{border}, the regions are then
-placed on their group's hexagons keeping their distances to borders as well
-as their positions: regions near the coast or another group stay near it,
-and regions away from borders stay away from them.
+Without groups, all regions form a single group, which every layout keeps
+close to the outline of the map, except \code{\link[=layout_compact]{layout_compact()}}, which draws it
+as one compact block, and \code{\link[=layout_slice]{layout_slice()}}, which draws each landmass as a
+rectangle of hexagons.
 }
 \section{Groups}{
 
@@ -182,11 +44,11 @@ Nested groups are separated by \code{/}, outermost first, such as \code{state / 
 column names, such as \code{c("state", "region")}). Inner groups are nested in
 their outer groups, so a region named "North" in two states is two groups.
 The hexagons of each group are contiguous at every level, and each inner
-group is kept within the hexagons of its outer group. \code{layout_slice()}
+group is kept within the hexagons of its outer group. \code{\link[=layout_slice]{layout_slice()}}
 cuts apart the groups at every level, so all borders are straight. The
 other layouts lay out the outermost groups, then split the hexagons of
 each group between its inner groups by where their regions were placed
-(and \code{layout_shape()} then adjusts the borders between inner groups,
+(and \code{\link[=layout_shape]{layout_shape()}} then adjusts the borders between inner groups,
 as for outer groups). \code{gap} can give a gap for each level, such as \code{gap = c(0.2, 0.05)}, and a border between outer groups takes the largest gap of
 any level it separates.
 }
@@ -196,18 +58,18 @@ any level it separates.
 An argument has the same name, meaning and default in every layout that
 takes it:
 \itemize{
-\item \code{group} (every layout except \code{layout_repair()}, which uses the groups of
+\item \code{group} (every layout except \code{\link[=layout_repair]{layout_repair()}}, which uses the groups of
 the layout it repairs) is the groups of regions to keep together.
-\item \code{gap} (every layout except \code{layout_repair()}) is the width of the gap
+\item \code{gap} (every layout except \code{\link[=layout_repair]{layout_repair()}}) is the width of the gap
 between groups.
-\item \code{resolution} (\code{layout_shape()}, \code{layout_diffusion()}) is the size of
+\item \code{resolution} (\code{\link[=layout_shape]{layout_shape()}}, \code{\link[=layout_diffusion]{layout_diffusion()}}) is the size of
 the grid used to find the diffusion cartogram.
-\item \code{iterations} (\code{layout_shape()}, \code{layout_repair()}) is the number of
+\item \code{iterations} (\code{\link[=layout_shape]{layout_shape()}}, \code{\link[=layout_repair]{layout_repair()}}) is the number of
 hexagon swaps tried per region when adjusting the borders between groups.
-\code{layout_shape()} already adjusts the borders of its groups, so
+\code{\link[=layout_shape]{layout_shape()}} already adjusts the borders of its groups, so
 \code{layout_repair(layout_shape())} only adds more swaps: increase the
-\code{iterations} of \code{layout_shape()} instead.
-\item \code{anchor} (\code{layout_compact()}, \code{layout_slice()}) moves where groups are
+\code{iterations} of \code{\link[=layout_shape]{layout_shape()}} instead.
+\item \code{anchor} (\code{\link[=layout_compact]{layout_compact()}}, \code{\link[=layout_slice]{layout_slice()}}) moves where groups are
 placed relative to each other.
 }
 
@@ -241,46 +103,15 @@ optionally:
 \itemize{
 \item \code{groups}: the groups of regions, as a data frame with one row for each
 region and a column for each level of groups (outermost first), so that
-\code{\link[=hexmap]{hexmap()}} cuts gaps between them and \code{layout_repair()} can repair them.
+\code{\link[=hexmap]{hexmap()}} cuts gaps between them and \code{\link[=layout_repair]{layout_repair()}} can repair them.
 Each group's hexagons should be contiguous on each landmass.
 \item \code{gap}: the gap between groups at each level (by default 0.1).
 \item \code{cellsize}: the width of the hexagons, if it isn't \code{regions$cellsize}.
 \item \code{point}: a matrix with the position of each region (in the coordinates
-of the hexagons) that it was placed from, used by \code{layout_repair()}.
+of the hexagons) that it was placed from, used by \code{\link[=layout_repair]{layout_repair()}}.
 }
 }
 
-\examples{
-library(sf)
-# The 2025 Australian federal election, in Australian Albers
-election <- st_transform(aus_election_2025, 3577)
-
-# Compact blocks, with the ACT on the east side of NSW
-nsw <- st_coordinates(st_centroid(st_union(election[election$state == "NSW", ])))
-anchor <- data.frame(group = "ACT", x = nsw[1] + 5e5, y = nsw[2])
-election_hex <- hexmap(election, layout_compact(state, anchor = anchor))
-
-# Nested groups: the city and country divisions of each state, with a
-# wider gap between states
-election$area <- ifelse(election$division \%in\% c("Sydney", "Melbourne"),
-                        "city", "country")
-election_hex <- hexmap(election, layout_slice(state / area, gap = c(0.2, 0.05)))
-
-\donttest{
-# The other layouts take a few seconds each
-# Each state keeps its shape, at the expense of the outline of Australia
-election_hex <- hexmap(election, layout_shape(state))
-# Keep more of the outline of Australia
-election_hex <- hexmap(election, layout_diffusion(state, cartogram = 0.5))
-# Compact blocks that touch as the states do
-election_hex <- hexmap(election, layout_repair(layout_compact(state)))
-}
-}
-\references{
-Gastner, M. T., & Newman, M. E. J. (2004). Diffusion-based method for
-producing density-equalizing maps. \emph{Proceedings of the National Academy of
-Sciences}, 101(20), 7499--7504.
-
-Wood, J., & Dykes, J. (2008). Spatially ordered treemaps. \emph{IEEE
-Transactions on Visualization and Computer Graphics}, 14(6), 1348--1355.
+\seealso{
+\code{\link[=hexmap]{hexmap()}}, \code{vignette("layouts")}
 }

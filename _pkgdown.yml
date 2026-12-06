@@ -21,6 +21,11 @@ reference:
     argument of `hexmap()`.
   contents:
   - layouts
+  - layout_shape
+  - layout_diffusion
+  - layout_compact
+  - layout_slice
+  - layout_repair
 - title: Data
   contents:
   - aus_election_2025
