@@ -52,8 +52,9 @@ cuts apart the groups at every level, so all borders are straight. The
 other layouts lay out the outermost groups, then split the hexagons of
 each group between its inner groups by where their regions were placed
 (and \code{\link[=layout_shape]{layout_shape()}} then adjusts the borders between inner groups,
-as for outer groups). \code{gap} can give a gap for each level, such as \code{gap = c(0.2, 0.05)}, and a border between outer groups takes the largest gap of
-any level it separates.
+as for outer groups). The \code{gap} of \code{\link[=hexmap]{hexmap()}} can give a gap for each
+level, such as \code{gap = c(0.2, 0.05)}, and a border between outer groups
+takes the largest gap of any level it separates.
 }
 
 \section{Anchors}{
@@ -96,8 +97,6 @@ takes it:
 \itemize{
 \item \code{group} (every layout except \code{\link[=layout_repair]{layout_repair()}}, which uses the groups of
 the layout it repairs) is the groups of regions to keep together.
-\item \code{gap} (every layout except \code{\link[=layout_repair]{layout_repair()}}) is the width of the gap
-between groups.
 \item \code{resolution} (\code{\link[=layout_shape]{layout_shape()}}, \code{\link[=layout_diffusion]{layout_diffusion()}}) is the size of
 the grid used to find the diffusion cartogram.
 \item \code{iterations} (\code{\link[=layout_shape]{layout_shape()}}, \code{\link[=layout_repair]{layout_repair()}}) is the number of
@@ -141,7 +140,6 @@ optionally:
 region and a column for each level of groups (outermost first), so that
 \code{\link[=hexmap]{hexmap()}} cuts gaps between them and \code{\link[=layout_repair]{layout_repair()}} can repair them.
 Each group's hexagons should be contiguous on each landmass.
-\item \code{gap}: the gap between groups at each level (by default 0.1).
 \item \code{cellsize}: the width of the hexagons, if it isn't \code{regions$cellsize}.
 \item \code{point}: a matrix with the position of each region (in the coordinates
 of the hexagons) that it was placed from, used by \code{\link[=layout_repair]{layout_repair()}}.

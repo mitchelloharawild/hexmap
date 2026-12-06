@@ -169,11 +169,11 @@ to_capital <- st_distance(centre, capitals[match(election$state, capitals$state)
 election$area <- ifelse(as.numeric(to_capital) < 60e3, "Capital city", "Rest of state")
 ```
 
-Every layout keeps the hexagons of each inner group together, within the hexagons of its outer group. `layout_slice()` cuts apart the groups at every level, so all of its borders are straight. The other layouts lay out the states as before, then split each state's hexagons between its inner groups, by where their divisions were placed. `gap` can give a gap for each level, here a wide gap between states and a narrow gap within them:
+Every layout keeps the hexagons of each inner group together, within the hexagons of its outer group. `layout_slice()` cuts apart the groups at every level, so all of its borders are straight. The other layouts lay out the states as before, then split each state's hexagons between its inner groups, by where their divisions were placed. The `gap` of `hexmap()` can give a gap for each level, here a wide gap between states and a narrow gap within them:
 
 ```{r nested, fig.width = 7, fig.height = 3.5, out.width = "100%"}
-nested <- hexmap(election, layout_shape(c(state, area), gap = c(0.25, 0.05)))
-nested_slice <- hexmap(election, layout_slice(c(state, area), gap = c(0.25, 0.05)))
+nested <- hexmap(election, layout_shape(c(state, area)), gap = c(0.25, 0.05))
+nested_slice <- hexmap(election, layout_slice(c(state, area)), gap = c(0.25, 0.05))
 ```
 
 ```{r nested-plot, echo = FALSE, fig.width = 7, fig.height = 3.5, out.width = "100%"}

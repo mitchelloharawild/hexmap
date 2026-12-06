@@ -23,12 +23,12 @@ test_that("layout functions and custom layouts pass check_layout()", {
 
 test_that("layout arguments use the shared names", {
   expect_named(formals(layout_diffusion),
-               c("group", "gap", "cartogram", "resolution", "proximity"))
+               c("group", "cartogram", "resolution", "proximity"))
   expect_named(formals(layout_shape),
-               c("group", "gap", "shape", "resolution", "iterations"))
+               c("group", "shape", "resolution", "iterations"))
   expect_named(formals(layout_repair), c("layout", "iterations", "border"))
-  expect_named(formals(layout_compact), c("group", "gap", "anchor"))
-  expect_named(formals(layout_slice), c("group", "gap", "tree", "anchor"))
+  expect_named(formals(layout_compact), c("group", "anchor"))
+  expect_named(formals(layout_slice), c("group", "tree", "anchor"))
   expect_error(layout_diffusion(alpha = 0.5), "unused argument")
   expect_error(layout_shape(blend = 0.5), "unused argument")
 })
@@ -60,7 +60,7 @@ test_that("layouts with renamed arguments run on the bundled data", {
 
   nsw <- sf::st_coordinates(sf::st_centroid(sf::st_union(election[election$state == "NSW", ])))
   anchor <- data.frame(state = "ACT", x = nsw[1] + 5e5, y = nsw[2])
-  hex <- hexmap(election, layout_compact(state, gap = 0, anchor = anchor))
+  hex <- hexmap(election, layout_compact(state, anchor = anchor), gap = 0)
   centre <- sf::st_coordinates(sf::st_centroid(sf::st_geometry(hex)))[, 1]
   expect_gt(mean(centre[hex$state == "ACT"]), mean(centre[hex$state == "NSW"]))
 })

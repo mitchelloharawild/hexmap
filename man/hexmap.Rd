@@ -4,7 +4,13 @@
 \alias{hexmap}
 \title{Convert a map into a hexagon tile map}
 \usage{
-hexmap(object, layout = layout_shape(), island_gap = 0.5, crs = NULL, ...)
+hexmap(
+  object,
+  layout = layout_shape(),
+  gap = 0.1,
+  island_gap = 0.5,
+  crs = NULL
+)
 }
 \arguments{
 \item{object}{An sf object, or a geometry column (sfc), of regions in a
@@ -17,6 +23,13 @@ as a layout function such as \code{\link[=layout_shape]{layout_shape()}} (the de
 wrapped in \code{\link[=layout_repair]{layout_repair()}} to fix which groups touch. The groups are
 given to the layout, as in \code{layout_shape(state)}.}
 
+\item{gap}{The width of the gap between groups, as a fraction of the
+hexagon width, from 0 to 1, or a vector with one for each level of nested
+groups (outermost first). The hexagons along group borders are trimmed to
+make this gap, so they are slightly smaller than other hexagons, and a
+border between outer groups takes the largest gap of any level it
+separates. Without groups, there are no borders to trim.}
+
 \item{island_gap}{The distance, in hexagon widths, beyond which landmasses
 are tiled as separate islands. Use \code{Inf} to tile all land together.}
 
@@ -25,9 +38,6 @@ in, such as the one the map will be plotted in. \code{object} is transformed
 to \code{crs} with \code{\link[sf:st_transform]{sf::st_transform()}}. Defaults to the CRS of \code{object}, or
 for longitude/latitude input, to a Lambert azimuthal equal-area CRS
 centred on the data (\code{"+proj=laea +lat_0=... +lon_0=..."}).}
-
-\item{...}{Not used. The groups of regions, and the gap between them, are
-now arguments of the layout, such as \code{layout_shape(state, gap = 0.1)}.}
 }
 \value{
 For an sf object, \code{object} with its geometry replaced by hexagons, keeping
@@ -53,8 +63,8 @@ Tasmania remain distinct from the mainland.
 The hexagons are arranged by \code{layout}, which also sets the groups of
 regions (e.g. states) to keep together, such as
 \code{layout_shape(state)}. The hexagons of each group are kept contiguous,
-and a gap is cut along the borders between groups, so that each group is
-visually distinct. Groups are columns of the map, and selecting several
+and a gap of \code{gap} is cut along the borders between groups, so that each
+group is visually distinct. Groups are columns of the map, and selecting several
 columns nests them, such as \code{layout_shape(c(state, region))}, to keep
 regions together within each state. Groups usually need
 a very different area of hexagons than they cover on the map, so the map
@@ -86,6 +96,9 @@ head(election_hex)
 \donttest{
 # Keep the divisions of each state together (takes a few seconds)
 election_hex <- hexmap(election, layout_shape(state))
+
+# A wider gap between states
+election_wide <- hexmap(election, layout_shape(state), gap = 0.3)
 }
 
 \dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}

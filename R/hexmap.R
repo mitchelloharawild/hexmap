@@ -13,8 +13,8 @@
 #' The hexagons are arranged by `layout`, which also sets the groups of
 #' regions (e.g. states) to keep together, such as
 #' `layout_shape(state)`. The hexagons of each group are kept contiguous,
-#' and a gap is cut along the borders between groups, so that each group is
-#' visually distinct. Groups are columns of the map, and selecting several
+#' and a gap of `gap` is cut along the borders between groups, so that each
+#' group is visually distinct. Groups are columns of the map, and selecting several
 #' columns nests them, such as `layout_shape(c(state, region))`, to keep
 #' regions together within each state. Groups usually need
 #' a very different area of hexagons than they cover on the map, so the map
@@ -41,6 +41,12 @@
 #'   [layout_diffusion()], [layout_compact()] or [layout_slice()], optionally
 #'   wrapped in [layout_repair()] to fix which groups touch. The groups are
 #'   given to the layout, as in `layout_shape(state)`.
+#' @param gap The width of the gap between groups, as a fraction of the
+#'   hexagon width, from 0 to 1, or a vector with one for each level of nested
+#'   groups (outermost first). The hexagons along group borders are trimmed to
+#'   make this gap, so they are slightly smaller than other hexagons, and a
+#'   border between outer groups takes the largest gap of any level it
+#'   separates. Without groups, there are no borders to trim.
 #' @param island_gap The distance, in hexagon widths, beyond which landmasses
 #'   are tiled as separate islands. Use `Inf` to tile all land together.
 #' @param crs The projected coordinate reference system to make the hexagons
@@ -48,8 +54,6 @@
 #'   to `crs` with [sf::st_transform()]. Defaults to the CRS of `object`, or
 #'   for longitude/latitude input, to a Lambert azimuthal equal-area CRS
 #'   centred on the data (`"+proj=laea +lat_0=... +lon_0=..."`).
-#' @param ... Not used. The groups of regions, and the gap between them, are
-#'   now arguments of the layout, such as `layout_shape(state, gap = 0.1)`.
 #'
 #' @return
 #' For an sf object, `object` with its geometry replaced by hexagons, keeping
@@ -75,6 +79,9 @@
 #' \donttest{
 #' # Keep the divisions of each state together (takes a few seconds)
 #' election_hex <- hexmap(election, layout_shape(state))
+#'
+#' # A wider gap between states
+#' election_wide <- hexmap(election, layout_shape(state), gap = 0.3)
 #' }
 #'
 #' @examplesIf requireNamespace("ggplot2", quietly = TRUE)
@@ -97,11 +104,11 @@
 #'
 #' @importFrom sf st_area st_geometry st_point_on_surface
 #' @export
-hexmap <- function(object, layout = layout_shape(), island_gap = 0.5,
-                   crs = NULL, ...) {
+hexmap <- function(object, layout = layout_shape(), gap = 0.1, island_gap = 0.5,
+                   crs = NULL) {
   check_object(object)
-  check_dots(...)
   check_layout(layout)
+  check_gap(gap)
   check_number(island_gap, 0, Inf)
   object <- prepare_crs(object, crs)
   check_not_empty(object)
@@ -116,33 +123,21 @@ hexmap <- function(object, layout = layout_shape(), island_gap = 0.5,
   )
   result <- as_layout_result(layout(regions), regions)
   tile <- result$tile
-  if (any(result$gap > 0)) {
+  gap <- level_gap(gap, result$groups)
+  if (any(gap > 0)) {
     # Layouts may change the size of the hexagons
     cellsize <- result$cellsize
     if (is.null(cellsize)) cellsize <- sqrt(2 * stats::median(as.numeric(st_area(tile))) / sqrt(3))
-    tile <- inset_groups(tile, result$groups, result$gap * cellsize, cellsize)
+    tile <- inset_groups(tile, result$groups, gap * cellsize, cellsize)
   }
   set_geometry(object, tile)
 }
 
-# Arguments that are now given to the layout
-check_dots <- function(...) {
-  if (!...length()) return(invisible())
-  args <- names(substitute(list(...)))[-1]
-  if (any(c("group", "group_gap") %in% args)) {
-    stop("The groups (and the gap between them) are now given to the layout, ",
-         "such as `layout = layout_shape(state, gap = 0.1)`.", call. = FALSE)
-  }
-  stop("Unknown arguments to `hexmap()`",
-       if (length(args)) paste0(": ", paste0("`", args[nzchar(args)], "`", collapse = ", ")),
-       ".", call. = FALSE)
-}
-
 # Checks and completes the result of a layout: the hexagon of each region as
 # an sfc, or a list with the hexagons as tile, and optionally the groups (a
-# data frame of levels) and gap (for each level) to cut between them,
-# cellsize (the width of the hexagons), point (where each region was
-# allocated from) and warp (a function that warps geometries like the map).
+# data frame of levels, outermost first), cellsize (the width of the
+# hexagons), point (where each region was allocated from) and warp (a
+# function that warps geometries like the map).
 as_layout_result <- function(result, regions) {
   if (inherits(result, "sfc")) result <- list(tile = result)
   if (!is.list(result) || !inherits(result$tile, "sfc")) {
@@ -159,7 +154,6 @@ as_layout_result <- function(result, regions) {
     stop("The `groups` of a layout must be a data frame with one row for each ",
          "region, and a column for each level of groups.", call. = FALSE)
   }
-  result$gap <- level_gap(if (is.null(result$gap)) 0.1 else result$gap, groups)
   result
 }
 

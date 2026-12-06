@@ -66,15 +66,15 @@ centre_of <- function(x) {
   apply(xy, 2, function(v) tapply(v, x$state, mean))
 }
 
-# Each layout, given the name of the column of groups and the gap
+# Each layout, given the names of the columns of groups
 layouts <- list(
-  function(g, gap = 0.1) layout_shape(all_of(g), gap = gap),
-  function(g, gap = 0.1) layout_repair(layout_diffusion(all_of(g), gap = gap)),
-  function(g, gap = 0.1) layout_diffusion(all_of(g), gap = gap, cartogram = 0),
-  function(g, gap = 0.1) layout_diffusion(all_of(g), gap = gap, cartogram = 1),
-  function(g, gap = 0.1) layout_compact(all_of(g), gap = gap),
-  function(g, gap = 0.1) layout_repair(layout_compact(all_of(g), gap = gap)),
-  function(g, gap = 0.1) layout_slice(all_of(g), gap = gap)
+  function(g) layout_shape(all_of(g)),
+  function(g) layout_repair(layout_diffusion(all_of(g))),
+  function(g) layout_diffusion(all_of(g), cartogram = 0),
+  function(g) layout_diffusion(all_of(g), cartogram = 1),
+  function(g) layout_compact(all_of(g)),
+  function(g) layout_repair(layout_compact(all_of(g))),
+  function(g) layout_slice(all_of(g))
 )
 
 # The pairs of states whose tiles touch
@@ -89,23 +89,23 @@ borders <- c("ACT-NSW", "NSW-QLD", "NSW-SA", "NSW-VIC", "NT-QLD", "NT-SA", "NT-W
              "QLD-SA", "SA-VIC", "SA-WA")
 
 test_that("the diffusion layout keeps the borders between states", {
-  hex <- hexmap(ced, layout_repair(layout_diffusion(state, gap = 0)))
+  hex <- hexmap(ced, layout_repair(layout_diffusion(state)), gap = 0)
   expect_equal(touching(hex), borders)
   # Without repair, the borders are close but not exact
-  hex <- hexmap(ced, layout_diffusion(state, gap = 0))
+  hex <- hexmap(ced, layout_diffusion(state), gap = 0)
   expect_gte(length(intersect(touching(hex), borders)), length(borders) - 1)
 })
 
 test_that("layout_repair() fixes the borders of other layouts", {
-  hex <- hexmap(ced, layout_repair(layout_compact(state, gap = 0)))
+  hex <- hexmap(ced, layout_repair(layout_compact(state)), gap = 0)
   expect_true(all(borders %in% touching(hex)))
   # Repair keeps the hexagons of the layout
-  compact <- hexmap(ced, layout_compact(state, gap = 0))
+  compact <- hexmap(ced, layout_compact(state), gap = 0)
   expect_setequal(sf::st_geometry(hex), sf::st_geometry(compact))
 })
 
 test_that("the default shape layout keeps borders, and the ACT inside NSW", {
-  hex <- hexmap(ced, layout_shape(state, gap = 0))
+  hex <- hexmap(ced, layout_shape(state), gap = 0)
   expect_equal(touching(hex), borders)
   # Every hexagon of the ACT is surrounded by hexagons
   size <- sqrt(2 * max(as.numeric(sf::st_area(hex))) / sqrt(3))
@@ -133,8 +133,8 @@ border_kept <- function(hex) {
 }
 
 test_that("border keeps regions on the borders between states", {
-  hex <- hexmap(ced, layout_repair(layout_diffusion(state, gap = 0)))
-  kept <- hexmap(ced, layout_repair(layout_diffusion(state, gap = 0), border = 2))
+  hex <- hexmap(ced, layout_repair(layout_diffusion(state)), gap = 0)
+  kept <- hexmap(ced, layout_repair(layout_diffusion(state), border = 2), gap = 0)
   # Only the placement within each state changes
   for (s in unique(ced$state)) {
     expect_setequal(sf::st_geometry(kept)[kept$state == s], sf::st_geometry(hex)[hex$state == s])
@@ -143,22 +143,22 @@ test_that("border keeps regions on the borders between states", {
 })
 
 test_that("the diffusion layout keeps the outline of the map without warping", {
-  hex <- hexmap(ced, layout_diffusion(state, gap = 0, cartogram = 0))
+  hex <- hexmap(ced, layout_diffusion(state, cartogram = 0), gap = 0)
   outline <- sf::st_geometry(hexmap(ced, layout = layout_diffusion()))
   expect_setequal(sf::st_geometry(hex), outline)
   # Warping moves the outline
-  hex <- hexmap(ced, layout_diffusion(state, gap = 0))
+  hex <- hexmap(ced, layout_diffusion(state), gap = 0)
   expect_false(setequal(sf::st_geometry(hex), outline))
 })
 
 test_that("hexmap() keeps the tiles of each group contiguous", {
   for (layout in layouts) {
-    hex <- hexmap(ced, layout("state", gap = 0))
+    hex <- hexmap(ced, layout("state"), gap = 0)
     expect_true(all(group_pieces(hex, hex$state) == 1))
 
     # Each piece of a group that spans islands is contiguous
     expect_warning(
-      hex <- hexmap(ced, layout("band", gap = 0)),
+      hex <- hexmap(ced, layout("band"), gap = 0),
       NA
     )
     pieces <- group_pieces(hex, hex$band)
@@ -182,7 +182,7 @@ test_that("hexmap() keeps each group in its place", {
 })
 
 test_that("hexmap() lays out groups as compact blocks", {
-  hex <- hexmap(ced, layout_compact(state, gap = 0))
+  hex <- hexmap(ced, layout_compact(state), gap = 0)
   tas <- hex$state == "TAS"
   # The mainland has no holes
   mainland <- sf::st_union(sf::st_buffer(sf::st_geometry(hex[!tas, ]), 1))
@@ -202,7 +202,7 @@ test_that("anchor moves compact groups", {
 })
 
 test_that("the slice layout cuts groups apart with straight borders", {
-  hex <- hexmap(ced, layout_slice(state, gap = 0))
+  hex <- hexmap(ced, layout_slice(state), gap = 0)
   expect_length(unique(sf::st_geometry(hex)), nrow(ced))
   expect_true(all(group_pieces(hex, hex$state) == 1))
 
@@ -223,7 +223,7 @@ test_that("the slice layout cuts groups apart with straight borders", {
 
 test_that("tree sets the cuts of the slice layout", {
   tree <- list(c("WA", "NT", "SA", "TAS"), c("QLD", "NSW", "ACT", "VIC"))
-  hex <- hexmap(ced, layout_slice(state, gap = 0, tree = tree))
+  hex <- hexmap(ced, layout_slice(state, tree = tree), gap = 0)
   expect_true(all(group_pieces(hex, hex$state) == 1))
   # The western states are all west of the eastern states
   x <- sf::st_coordinates(sf::st_centroid(sf::st_geometry(hex)))[, 1]
@@ -234,14 +234,14 @@ test_that("tree sets the cuts of the slice layout", {
 
 test_that("hexmap() separates groups with a gap", {
   gap <- 0.1
-  hex <- hexmap(ced, layout_shape(state, gap = gap))
+  hex <- hexmap(ced, layout_shape(state), gap = gap)
   states <- split(sf::st_geometry(hex), hex$state)
   between <- sf::st_distance(sf::st_union(states$ACT), sf::st_union(states$NSW))
   size <- sqrt(2 * max(as.numeric(sf::st_area(hex))) / sqrt(3))
   expect_equal(as.numeric(between), gap * size, tolerance = 1e-6)
 
   # Hexagons only shrink along group borders
-  ungrouped <- hexmap(ced, layout_shape(state, gap = 0))
+  ungrouped <- hexmap(ced, layout_shape(state), gap = 0)
   area <- as.numeric(sf::st_area(hex)) / as.numeric(sf::st_area(ungrouped))
   expect_true(all(area <= 1 + 1e-9))
   expect_true(any(area == 1))
@@ -372,10 +372,8 @@ test_that("group can be a column name", {
   expect_error(hexmap(ced, layout_compact(c(s = state))), "rename")
 })
 
-test_that("groups given to hexmap() point to the layout", {
-  expect_error(hexmap(ced, group = state), "now given to the layout")
-  expect_error(hexmap(ced, group_gap = 0), "now given to the layout")
-  expect_error(hexmap(ced, grop = state), "Unknown arguments to `hexmap\\(\\)`: `grop`")
+test_that("hexmap() has no other arguments", {
+  expect_error(hexmap(ced, group = state), "unused argument")
 })
 
 test_that("more inputs are validated", {
@@ -388,24 +386,28 @@ test_that("more inputs are validated", {
   expect_error(hexmap(data.frame(x = 1)), "sf object or a geometry column")
   expect_error(hexmap(ced, island_gap = "a"), "`island_gap` must be a number")
   expect_error(hexmap(ced, island_gap = -1), "`island_gap` must be a number")
-  expect_error(layout_compact(state, gap = -0.1), "`gap` must be numbers")
-  expect_error(hexmap(ced, layout_compact(state, gap = c(0.1, 0.2))),
+  expect_error(hexmap(ced, gap = -0.1), "`gap` must be numbers")
+  expect_error(hexmap(ced, gap = 1.5), "`gap` must be numbers")
+  expect_error(hexmap(ced, gap = "a"), "`gap` must be numbers")
+  expect_error(hexmap(ced, layout_compact(state), gap = c(0.1, 0.2)),
                "one for each of the 1 levels")
 
   # Without groups there are no borders, so gap has no effect
-  expect_equal(hexmap(ced, layout_compact(gap = 0.2)), hexmap(ced, layout_compact(gap = 0)))
+  expect_equal(hexmap(ced, layout_compact(), gap = 0.2), hexmap(ced, layout_compact(), gap = 0))
+  # and gives no error for its number of values
+  expect_equal(hexmap(ced, layout_compact(), gap = c(0.2, 0.1)), hexmap(ced, layout_compact()))
 })
 
 test_that("nested groups are contiguous at every level, within their outer groups", {
   for (layout in layouts) {
-    nested <- hexmap(ced, layout(c("state", "half"), gap = 0))
+    nested <- hexmap(ced, layout(c("state", "half")), gap = 0)
     expect_true(all(group_pieces(nested, nested$state) == 1))
     expect_true(all(group_pieces(nested, paste(nested$state, nested$half)) == 1))
   }
   # Layouts that place the outer groups first keep their hexagons
   for (layout in list(layout_shape, layout_diffusion, layout_compact)) {
-    outer <- hexmap(ced, layout(state, gap = 0))
-    nested <- hexmap(ced, layout(c(state, half), gap = 0))
+    outer <- hexmap(ced, layout(state), gap = 0)
+    nested <- hexmap(ced, layout(c(state, half)), gap = 0)
     for (s in unique(ced$state)) {
       expect_setequal(sf::st_geometry(nested)[ced$state == s],
                       sf::st_geometry(outer)[ced$state == s])
@@ -431,7 +433,7 @@ test_that("anchor moves outer and inner groups", {
   # The northern half of NSW anchored south of NSW
   anchor <- data.frame(state = "NSW", half = "north", x = nsw[1], y = nsw[2] - 5e5)
   for (layout in list(layout_compact, layout_slice)) {
-    hex <- hexmap(ced, layout(c(state, half), gap = 0, anchor = anchor))
+    hex <- hexmap(ced, layout(c(state, half), anchor = anchor), gap = 0)
     nsw_hex <- hex[hex$state == "NSW", ]
     y <- sf::st_coordinates(sf::st_centroid(sf::st_geometry(nsw_hex)))[, 2]
     expect_lt(mean(y[nsw_hex$half == "north"]), mean(y[nsw_hex$half == "south"]))
@@ -469,7 +471,7 @@ test_that("anchors of nested groups are validated", {
 test_that("tree can cut inner groups, named by their outer group", {
   others <- setdiff(unique(ced$state), c("WA", "NSW"))
   tree <- list("WA", list(NSW = list("north", "south"), others))
-  hex <- hexmap(ced, layout_slice(c(state, half), gap = 0, tree = tree))
+  hex <- hexmap(ced, layout_slice(c(state, half), tree = tree), gap = 0)
   expect_true(all(group_pieces(hex, paste(hex$state, hex$half)) == 1))
   # A vector of inner groups is cut automatically, as without naming NSW
   auto <- list("WA", list(NSW = c("north", "south"), others))
@@ -493,7 +495,8 @@ test_that("tree can cut inner groups, named by their outer group", {
 })
 
 test_that("gap can differ between levels of nested groups", {
-  hex <- hexmap(ced, layout_compact(c(state, half), gap = c(0.2, 0.05)))
+  layout <- layout_compact(c(state, half))
+  hex <- hexmap(ced, layout, gap = c(0.2, 0.05))
   size <- sqrt(2 * max(as.numeric(sf::st_area(hex))) / sqrt(3))
   between <- function(a, b) {
     as.numeric(sf::st_distance(sf::st_union(sf::st_geometry(hex)[a]),
@@ -503,12 +506,21 @@ test_that("gap can differ between levels of nested groups", {
   expect_equal(between(hex$state == "ACT", nsw), 0.2 * size, tolerance = 1e-6)
   expect_equal(between(nsw & hex$half == "north", nsw & hex$half == "south"),
                0.05 * size, tolerance = 1e-6)
+
+  # A border between outer groups takes the largest gap of any level
+  hex <- hexmap(ced, layout, gap = c(0.05, 0.2))
+  nsw <- hex$state == "NSW"
+  expect_equal(between(hex$state == "ACT", nsw), 0.2 * size, tolerance = 1e-6)
+  # Without a gap between inner groups, only the outer groups are separated
+  hex <- hexmap(ced, layout, gap = c(0.2, 0))
+  nsw <- hex$state == "NSW"
+  expect_equal(between(nsw & hex$half == "north", nsw & hex$half == "south"), 0)
 })
 
 test_that("custom layouts can return hexagons or a list with groups", {
-  compact <- layout_compact(state, gap = 0)
+  compact <- layout_compact(state)
   plain <- function(regions) compact(regions)$tile
-  expect_equal(hexmap(ced, plain), hexmap(ced, compact))
+  expect_equal(hexmap(ced, plain), hexmap(ced, compact, gap = 0))
   # Groups returned by the layout are separated by gaps and can be repaired
   grouped <- function(regions) list(tile = plain(regions), groups = regions$data["state"])
   expect_equal(hexmap(ced, grouped), hexmap(ced, layout_compact(state)))

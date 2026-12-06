@@ -41,9 +41,9 @@
 #' other layouts lay out the outermost groups, then split the hexagons of
 #' each group between its inner groups by where their regions were placed
 #' (and [layout_shape()] then adjusts the borders between inner groups,
-#' as for outer groups). `gap` can give a gap for each level, such as `gap =
-#' c(0.2, 0.05)`, and a border between outer groups takes the largest gap of
-#' any level it separates.
+#' as for outer groups). The `gap` of [hexmap()] can give a gap for each
+#' level, such as `gap = c(0.2, 0.05)`, and a border between outer groups
+#' takes the largest gap of any level it separates.
 #'
 #' @section Anchors:
 #' `anchor` ([layout_compact()], [layout_slice()]) gives positions to use in
@@ -83,8 +83,6 @@
 #'
 #' * `group` (every layout except [layout_repair()], which uses the groups of
 #'   the layout it repairs) is the groups of regions to keep together.
-#' * `gap` (every layout except [layout_repair()]) is the width of the gap
-#'   between groups.
 #' * `resolution` ([layout_shape()], [layout_diffusion()]) is the size of
 #'   the grid used to find the diffusion cartogram.
 #' * `iterations` ([layout_shape()], [layout_repair()]) is the number of
@@ -124,7 +122,6 @@
 #'   region and a column for each level of groups (outermost first), so that
 #'   [hexmap()] cuts gaps between them and [layout_repair()] can repair them.
 #'   Each group's hexagons should be contiguous on each landmass.
-#' * `gap`: the gap between groups at each level (by default 0.1).
 #' * `cellsize`: the width of the hexagons, if it isn't `regions$cellsize`.
 #' * `point`: a matrix with the position of each region (in the coordinates
 #'   of the hexagons) that it was placed from, used by [layout_repair()].
@@ -186,10 +183,9 @@ NULL
 #' election_hex <- hexmap(election, layout_diffusion(state, cartogram = 0.5))
 #' }
 #' @export
-layout_diffusion <- function(group = NULL, gap = 0.1, cartogram = 0.75,
+layout_diffusion <- function(group = NULL, cartogram = 0.75,
                              resolution = 256, proximity = 0.1) {
   get_groups <- capture_group(enquo(group))
-  check_gap(gap)
   check_number(cartogram, 0, 1)
   check_number(resolution, 16, Inf)
   check_number(proximity, 0, Inf)
@@ -198,7 +194,7 @@ layout_diffusion <- function(group = NULL, gap = 0.1, cartogram = 0.75,
     groups <- get_groups(regions)
     tile <- diffusion_tiles(regions$geometry, outer_group(groups, length(regions$geometry)),
                             regions$land, regions$cellsize, cartogram, resolution, proximity)
-    nest_result(tile_result(tile), groups, gap, regions)
+    nest_result(tile_result(tile), groups, regions)
   }
 }
 
@@ -238,9 +234,8 @@ layout_diffusion <- function(group = NULL, gap = 0.1, cartogram = 0.75,
 #' anchor <- st_sf(state = "ACT", geometry = st_sfc(st_point(c(153, -33)), crs = 4326))
 #' election_hex <- hexmap(election, layout_compact(state, anchor = anchor))
 #' @export
-layout_compact <- function(group = NULL, gap = 0.1, anchor = NULL) {
+layout_compact <- function(group = NULL, anchor = NULL) {
   get_groups <- capture_group(enquo(group))
-  check_gap(gap)
   check_anchor_shape(anchor)
   function(regions) {
     groups <- get_groups(regions)
@@ -248,7 +243,7 @@ layout_compact <- function(group = NULL, gap = 0.1, anchor = NULL) {
     layout <- compact_tiles(regions$geometry, outer, regions$land$landmass,
                             regions$cellsize,
                             anchor_levels(anchor, groups, regions$geometry))
-    nest_result(list(tile = layout$tile[layout$index]), groups, gap, regions)
+    nest_result(list(tile = layout$tile[layout$index]), groups, regions)
   }
 }
 
@@ -305,7 +300,7 @@ layout_compact <- function(group = NULL, gap = 0.1, anchor = NULL) {
 #' # wider gap between states
 #' election$area <- ifelse(election$division %in% c("Sydney", "Melbourne"),
 #'                         "city", "country")
-#' election_hex <- hexmap(election, layout_slice(c(state, area), gap = c(0.2, 0.05)))
+#' election_hex <- hexmap(election, layout_slice(c(state, area)), gap = c(0.2, 0.05))
 #'
 #' # Fix the first cuts, and cut NSW into its city and country groups with the
 #' # city to the north
@@ -317,9 +312,8 @@ layout_compact <- function(group = NULL, gap = 0.1, anchor = NULL) {
 #' election_hex <- hexmap(election, layout_slice(c(state, area), tree = tree,
 #'                                               anchor = anchor))
 #' @export
-layout_slice <- function(group = NULL, gap = 0.1, tree = NULL, anchor = NULL) {
+layout_slice <- function(group = NULL, tree = NULL, anchor = NULL) {
   get_groups <- capture_group(enquo(group))
-  check_gap(gap)
   check_anchor_shape(anchor)
   check_tree_shape(tree)
   function(regions) {
@@ -329,8 +323,7 @@ layout_slice <- function(group = NULL, gap = 0.1, tree = NULL, anchor = NULL) {
                           anchor_levels(anchor, groups, regions$geometry),
                           check_tree(tree, groups))
     # Every level of groups is cut apart by the slices
-    list(tile = layout$tile[layout$index], groups = groups,
-         gap = level_gap(gap, groups))
+    list(tile = layout$tile[layout$index], groups = groups)
   }
 }
 
@@ -359,10 +352,6 @@ layout_slice <- function(group = NULL, gap = 0.1, tree = NULL, anchor = NULL) {
 #'   `state`, `"state"` or `all_of(cols)`. Several columns give nested groups,
 #'   outermost first, such as `c(state, region)`. See the Groups section.
 #'   Without groups (or with an empty selection), all regions form one group.
-#' @param gap The width of the gap between groups, as a fraction of the
-#'   hexagon width, from 0 to 1, or a vector with one for each level of nested
-#'   groups (outermost first). The hexagons along group borders are trimmed to
-#'   make this gap, so they are slightly smaller than other hexagons.
 #' @param shape How far to restore each group's own shape after warping the
 #'   map into a cartogram, from 0 (the cartogram) to 1 (a scaled copy of each
 #'   group's shape). Larger values keep groups more recognisable, but values
@@ -392,10 +381,9 @@ layout_slice <- function(group = NULL, gap = 0.1, tree = NULL, anchor = NULL) {
 #' election_hex <- hexmap(election, layout_shape(state))
 #' }
 #' @export
-layout_shape <- function(group = NULL, gap = 0.1, shape = 0.4,
+layout_shape <- function(group = NULL, shape = 0.4,
                              resolution = 256, iterations = 30) {
   get_groups <- capture_group(enquo(group))
-  check_gap(gap)
   check_number(shape, 0, 1)
   check_number(resolution, 16, Inf)
   check_number(iterations, 0, Inf)
@@ -406,7 +394,7 @@ layout_shape <- function(group = NULL, gap = 0.1, shape = 0.4,
     tile <- shape_tiles(regions$geometry, outer_group(groups, n), regions$land,
                             regions$cellsize, shape, resolution,
                             iterations = round(iterations * n))
-    nest_result(tile_result(tile), groups, gap, regions, iterations = iterations)
+    nest_result(tile_result(tile), groups, regions, iterations = iterations)
   }
 }
 
@@ -423,8 +411,8 @@ layout_shape <- function(group = NULL, gap = 0.1, shape = 0.4,
 #' and regions away from borders stay away from them. This is one of the
 #' [layouts] for [hexmap()].
 #'
-#' The groups, and the gap between them, are those of `layout`, so they are
-#' not arguments of `layout_repair()`. [layout_shape()] already adjusts the
+#' The groups are those of `layout`, so they are not an argument of
+#' `layout_repair()`. [layout_shape()] already adjusts the
 #' borders of its groups, so `layout_repair(layout_shape())` only adds more
 #' swaps: increase the `iterations` of [layout_shape()] instead.
 #'

@@ -41,8 +41,8 @@ and regions away from borders stay away from them. This is one of the
 \link{layouts} for \code{\link[=hexmap]{hexmap()}}.
 }
 \details{
-The groups, and the gap between them, are those of \code{layout}, so they are
-not arguments of \code{layout_repair()}. \code{\link[=layout_shape]{layout_shape()}} already adjusts the
+The groups are those of \code{layout}, so they are not an argument of
+\code{layout_repair()}. \code{\link[=layout_shape]{layout_shape()}} already adjusts the
 borders of its groups, so \code{layout_repair(layout_shape())} only adds more
 swaps: increase the \code{iterations} of \code{\link[=layout_shape]{layout_shape()}} instead.
 }

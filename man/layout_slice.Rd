@@ -4,7 +4,7 @@
 \alias{layout_slice}
 \title{Slice layout}
 \usage{
-layout_slice(group = NULL, gap = 0.1, tree = NULL, anchor = NULL)
+layout_slice(group = NULL, tree = NULL, anchor = NULL)
 }
 \arguments{
 \item{group}{The columns of the map that give the groups of regions to
@@ -12,11 +12,6 @@ keep together (e.g. states), selected as in \code{dplyr::select()}, such as
 \code{state}, \code{"state"} or \code{all_of(cols)}. Several columns give nested groups,
 outermost first, such as \code{c(state, region)}. See the Groups section.
 Without groups (or with an empty selection), all regions form one group.}
-
-\item{gap}{The width of the gap between groups, as a fraction of the
-hexagon width, from 0 to 1, or a vector with one for each level of nested
-groups (outermost first). The hexagons along group borders are trimmed to
-make this gap, so they are slightly smaller than other hexagons.}
 
 \item{tree}{The order in which groups are cut apart, as a nested list of
 group names. Each list is cut into its elements, along whichever axis
@@ -78,8 +73,9 @@ cuts apart the groups at every level, so all borders are straight. The
 other layouts lay out the outermost groups, then split the hexagons of
 each group between its inner groups by where their regions were placed
 (and \code{\link[=layout_shape]{layout_shape()}} then adjusts the borders between inner groups,
-as for outer groups). \code{gap} can give a gap for each level, such as \code{gap = c(0.2, 0.05)}, and a border between outer groups takes the largest gap of
-any level it separates.
+as for outer groups). The \code{gap} of \code{\link[=hexmap]{hexmap()}} can give a gap for each
+level, such as \code{gap = c(0.2, 0.05)}, and a border between outer groups
+takes the largest gap of any level it separates.
 }
 
 \section{Anchors}{
@@ -124,7 +120,7 @@ election <- st_transform(aus_election_2025, 3577)
 # wider gap between states
 election$area <- ifelse(election$division \%in\% c("Sydney", "Melbourne"),
                         "city", "country")
-election_hex <- hexmap(election, layout_slice(c(state, area), gap = c(0.2, 0.05)))
+election_hex <- hexmap(election, layout_slice(c(state, area)), gap = c(0.2, 0.05))
 
 # Fix the first cuts, and cut NSW into its city and country groups with the
 # city to the north

@@ -60,7 +60,7 @@ outer_group <- function(groups, n) {
   if (is.null(groups)) rep(1L, n) else groups[[1]]
 }
 
-# Checks gap, the width of the gap between groups at each level
+# Checks gap, the width of the gap between groups at each level (see hexmap())
 check_gap <- function(gap) {
   if (!is.numeric(gap) || !length(gap) || anyNA(gap) || any(gap < 0 | gap > 1)) {
     stop("`gap` must be numbers between 0 and 1.", call. = FALSE)
@@ -80,7 +80,7 @@ level_gap <- function(gap, groups) {
 # Completes the result of a layout that placed only the outermost groups:
 # the hexagons of each group are split between its inner groups, level by
 # level, and (with iterations) the borders between inner groups are repaired.
-nest_result <- function(result, groups, gap, regions, iterations = 0) {
+nest_result <- function(result, groups, regions, iterations = 0) {
   if (!is.null(groups) && ncol(groups) > 1) {
     result$tile <- nest_tiles(result$tile, groups, regions$land$landmass,
                               result$point, from = 2)
@@ -90,7 +90,6 @@ nest_result <- function(result, groups, gap, regions, iterations = 0) {
     }
   }
   result$groups <- groups
-  result$gap <- level_gap(gap, groups)
   result
 }
 
