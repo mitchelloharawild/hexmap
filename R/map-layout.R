@@ -7,8 +7,11 @@
 # filling the gaps between them, and split between groups by their distance
 # to each group's centre, with one hexagon for each region.
 #
-# `anchor` optionally replaces the centroids of some groups when finding the
-# direction between groups, to adjust the layout.
+# `anchor` (see anchor_levels()) optionally replaces the centroids of some
+# outermost groups when finding the direction between groups, to adjust the
+# layout. Anchors of inner groups move the positions of their regions within
+# their outer group's block, so that nest_tiles() then gives the inner group
+# the hexagons on that side of the block.
 #
 # Returns the hexagons and the hexagon of each region.
 #' @importFrom sf st_area st_as_sfc st_bbox st_centroid st_coordinates st_crs
@@ -29,8 +32,13 @@ compact_tiles <- function(geometry, group, region_land, cellsize, anchor = NULL)
   radius <- sqrt(size * hex_area / pi)
   centroid <- st_coordinates(st_centroid(shape))[, 1:2, drop = FALSE]
   if (!is.null(anchor)) {
-    pinned <- match(piece_group, rownames(anchor))
-    centroid[!is.na(pinned), ] <- anchor[pinned[!is.na(pinned)], , drop = FALSE]
+    at <- anchor[[1]]$xy[first, , drop = FALSE]
+    pinned <- !is.na(at[, 1])
+    centroid[pinned, ] <- at[pinned, ]
+    for (level in anchor[-1]) {
+      point <- move_to_anchor(point, rep(1, nrow(point)), level$key, level$xy,
+                              region_land)
+    }
   }
 
   # Arrange the circles, keeping landmasses two hexagons apart

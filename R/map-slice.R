@@ -9,8 +9,8 @@
 # axis and every split point is tried, preferring cuts that separate
 # neighbouring groups (weighted by the length of their shared border) along
 # the cut's direction, and that keep the pieces from becoming thin. `tree`
-# optionally fixes the splits of the outermost groups, as a nested list of
-# group names. With nested groups (`groups`, a data frame of levels outermost
+# optionally fixes the splits of groups, as a nested list of group names
+# (see check_tree()). With nested groups (`groups`, a data frame of levels outermost
 # first), each outer group is cut from the others before it is cut into its
 # inner groups, so the borders between groups are straight at every level.
 #
@@ -31,29 +31,26 @@ slice_tiles <- function(geometry, groups, region_land, cellsize, anchor = NULL,
   piece <- interaction(nest_key(groups), region_land, drop = TRUE)
   region_piece <- as.integer(piece)
   first <- match(seq_len(nlevels(piece)), region_piece)
-  piece_group <- as.character(groups[[1]][first])
+  piece_name <- lapply(groups, function(x) as.character(x[first]))
   piece_key <- lapply(seq_len(n_level), function(k) nest_key(groups, k)[first])
   piece_land <- region_land[first]
   shape <- do.call(c, lapply(split(geometry, piece), st_union))
   size <- tabulate(region_piece)
   centroid <- st_coordinates(st_centroid(shape))[, 1:2, drop = FALSE]
-  pinned <- rep(NA_integer_, length(shape))
-  if (!is.null(anchor)) {
-    # Move the pieces of each anchored group (on each landmass) together
-    pinned <- match(piece_group, rownames(anchor))
-    for (q in split(seq_along(pinned), interaction(piece_group, piece_land, drop = TRUE))) {
-      if (is.na(pinned[q[1]])) next
-      middle <- colSums(centroid[q, , drop = FALSE] * size[q]) / sum(size[q])
-      centroid[q, ] <- sweep(centroid[q, , drop = FALSE], 2,
-                             anchor[pinned[q[1]], ] - middle, "+")
-    }
+  pinned <- rep(FALSE, length(shape))
+  # Move the pieces of each anchored group (on each landmass) together, from
+  # the outermost level inwards (see anchor_levels())
+  for (k in seq_along(anchor)) {
+    at <- anchor[[k]]$xy[first, , drop = FALSE]
+    centroid <- move_to_anchor(centroid, size, piece_key[[k]], at, piece_land)
+    pinned <- pinned | !is.na(at[, 1])
   }
   piece_box <- t(vapply(seq_along(shape), function(k) st_bbox(shape[k])[1:4],
                         numeric(4)))
   border <- shared_border(shape, cellsize / 10)
   weight <- border / max(border, 1) + 0.05
   # Anchored groups take their direction to other groups from their anchor
-  free <- is.na(pinned)
+  free <- !pinned
   direction <- border_direction(shape, centroid, border * outer(free, free),
                                 cellsize / 10)
 
@@ -212,13 +209,20 @@ slice_tiles <- function(geometry, groups, region_land, cellsize, anchor = NULL,
     }
     structure(children, auto = TRUE)
   }
-  # The pieces p as a node of a tree of the outermost groups' names
-  tree_node <- function(node, p) {
+  # The pieces p as a node of a tree of the names of groups of level k. A
+  # character vector of groups is cut automatically, and a list element
+  # named after a group is a tree of its inner groups.
+  tree_node <- function(node, p, k = 1) {
     if (is.character(node)) {
-      p <- p[piece_group[p] %in% node]
-      return(if (length(p)) nest_node(p) else NULL)
+      p <- p[piece_name[[k]][p] %in% node]
+      return(if (length(p)) nest_node(p, k) else NULL)
     }
-    children <- Filter(length, lapply(node, tree_node, p))
+    name <- names(node)
+    children <- lapply(seq_along(node), function(i) {
+      if (is.null(name) || !nzchar(name[i])) return(tree_node(node[[i]], p, k))
+      tree_node(node[[i]], p[piece_name[[k]][p] == name[i]], k + 1)
+    })
+    children <- Filter(length, children)
     if (!length(children)) return(NULL)
     if (length(children) == 1) return(children[[1]])
     children

@@ -18,13 +18,14 @@ hexagon width, from 0 to 1, or a vector with one for each level of nested
 groups (outermost first). The hexagons along group borders are trimmed to
 make this gap, so they are slightly smaller than other hexagons.}
 
-\item{anchor}{A data frame with columns \code{group} (the names of outermost
-groups), \code{x} and \code{y} giving positions (in the coordinates of the map,
-after any transformation by the \code{crs} argument of \code{\link[=hexmap]{hexmap()}}) to use in
-place of the centroids of some groups when arranging the circles. For
-example, moving a group's anchor east of its neighbour places its block
-on the east side of that neighbour. The inner groups of an anchored
-group move with it.}
+\item{anchor}{Positions to use in place of the centroids of some groups,
+as an sf object of points, or a data frame with columns \code{x} and \code{y} in
+the coordinates the hexagons are made in, and a column for each level
+of groups it names (see the Anchors section). An outermost group's
+anchor sets the direction of its block from its neighbours, so moving it
+east of a neighbour places its block on the east side of that
+neighbour. An inner group's anchor moves its regions within the block of
+its outer group, so it takes the hexagons on that side of the block.}
 }
 \value{
 A layout function, for the \code{layout} argument of \code{\link[=hexmap]{hexmap()}}.
@@ -66,13 +67,46 @@ as for outer groups). \code{gap} can give a gap for each level, such as \code{ga
 any level it separates.
 }
 
+\section{Anchors}{
+
+\code{anchor} (\code{\link[=layout_compact]{layout_compact()}}, \code{\link[=layout_slice]{layout_slice()}}) gives positions to use in
+place of the centroids of some groups when arranging them, to move a group
+to another side of its neighbours. It is an sf object of points, which are
+transformed into the CRS the hexagons are made in, or a data frame with
+the positions as columns \code{x} and \code{y}, already in the coordinates the
+hexagons are made in (the CRS of the map, or the \code{crs} given to
+\code{\link[=hexmap]{hexmap()}}).
+
+Its other columns name the group of each row, with a column for each level
+of groups named after the column of the map it selects: a column for the
+outermost groups (e.g. \code{state}), and optionally one for each inner level
+in turn (e.g. \code{area}). Each row anchors the group of the innermost level
+it gives, with missing values for the levels within it. A row with only
+an outermost group (e.g. \code{state = "ACT"} with \code{area} missing, or without
+an \code{area} column) anchors that group, and its inner groups move with it.
+A row with an inner group (e.g. \code{state = "NSW"} and \code{area = "city"})
+anchors that inner group within its outer group, so it is placed on that
+side of its outer group's hexagons. For example, with \code{layout_compact(c(state, area))},
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{sf::st_sf(
+  state = c("ACT", "NSW"), area = c(NA, "city"),
+  geometry = sf::st_sfc(sf::st_point(c(153, -33)), sf::st_point(c(147, -36)),
+                        crs = 4326)
+)
+}\if{html}{\out{</div>}}
+
+anchors the ACT off the coast of NSW, placing it on the east side of NSW,
+and anchors the city divisions of NSW in its south, placing them on the
+south side of the hexagons of NSW. Each group can be anchored once.
+}
+
 \examples{
 library(sf)
 # The 2025 Australian federal election, in Australian Albers
 election <- st_transform(aus_election_2025, 3577)
 
-# Compact blocks, with the ACT on the east side of NSW
-nsw <- st_coordinates(st_centroid(st_union(election[election$state == "NSW", ])))
-anchor <- data.frame(group = "ACT", x = nsw[1] + 5e5, y = nsw[2])
+# Compact blocks, with the ACT on the east side of NSW (anchored off the
+# coast, in longitude and latitude)
+anchor <- st_sf(state = "ACT", geometry = st_sfc(st_point(c(153, -33)), crs = 4326))
 election_hex <- hexmap(election, layout_compact(state, anchor = anchor))
 }

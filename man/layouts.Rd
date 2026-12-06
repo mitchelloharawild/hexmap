@@ -56,6 +56,39 @@ as for outer groups). \code{gap} can give a gap for each level, such as \code{ga
 any level it separates.
 }
 
+\section{Anchors}{
+
+\code{anchor} (\code{\link[=layout_compact]{layout_compact()}}, \code{\link[=layout_slice]{layout_slice()}}) gives positions to use in
+place of the centroids of some groups when arranging them, to move a group
+to another side of its neighbours. It is an sf object of points, which are
+transformed into the CRS the hexagons are made in, or a data frame with
+the positions as columns \code{x} and \code{y}, already in the coordinates the
+hexagons are made in (the CRS of the map, or the \code{crs} given to
+\code{\link[=hexmap]{hexmap()}}).
+
+Its other columns name the group of each row, with a column for each level
+of groups named after the column of the map it selects: a column for the
+outermost groups (e.g. \code{state}), and optionally one for each inner level
+in turn (e.g. \code{area}). Each row anchors the group of the innermost level
+it gives, with missing values for the levels within it. A row with only
+an outermost group (e.g. \code{state = "ACT"} with \code{area} missing, or without
+an \code{area} column) anchors that group, and its inner groups move with it.
+A row with an inner group (e.g. \code{state = "NSW"} and \code{area = "city"})
+anchors that inner group within its outer group, so it is placed on that
+side of its outer group's hexagons. For example, with \code{layout_compact(c(state, area))},
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{sf::st_sf(
+  state = c("ACT", "NSW"), area = c(NA, "city"),
+  geometry = sf::st_sfc(sf::st_point(c(153, -33)), sf::st_point(c(147, -36)),
+                        crs = 4326)
+)
+}\if{html}{\out{</div>}}
+
+anchors the ACT off the coast of NSW, placing it on the east side of NSW,
+and anchors the city divisions of NSW in its south, placing them on the
+south side of the hexagons of NSW. Each group can be anchored once.
+}
+
 \section{Arguments shared by layouts}{
 
 An argument has the same name, meaning and default in every layout that
@@ -73,7 +106,7 @@ hexagon swaps tried per region when adjusting the borders between groups.
 \code{layout_repair(layout_shape())} only adds more swaps: increase the
 \code{iterations} of \code{\link[=layout_shape]{layout_shape()}} instead.
 \item \code{anchor} (\code{\link[=layout_compact]{layout_compact()}}, \code{\link[=layout_slice]{layout_slice()}}) moves where groups are
-placed relative to each other.
+placed relative to each other. See the Anchors section.
 }
 
 Arguments that set how far the map is distorted are named after what they

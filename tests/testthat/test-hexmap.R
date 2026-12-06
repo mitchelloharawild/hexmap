@@ -196,7 +196,7 @@ test_that("hexmap() lays out groups as compact blocks", {
 
 test_that("anchor moves compact groups", {
   nsw <- sf::st_coordinates(sf::st_centroid(sf::st_union(ced[ced$state == "NSW", ])))
-  anchor <- data.frame(group = "ACT", x = nsw[1] + 5e5, y = nsw[2])
+  anchor <- data.frame(state = "ACT", x = nsw[1] + 5e5, y = nsw[2])
   xy <- centre_of(hexmap(ced, layout_compact(state, anchor = anchor)))
   expect_gt(xy["ACT", "X"], xy["NSW", "X"])
 })
@@ -258,7 +258,11 @@ test_that("inputs are validated", {
     hexmap(ced, layout_compact(state, anchor = anchor))
   }
   expect_error(compact(data.frame(group = "ACT")), "columns")
-  expect_error(compact(data.frame(group = "X", x = 0, y = 0)), "unknown groups")
+  expect_error(compact(data.frame(state = "X", x = 0, y = 0)), "unknown groups: X")
+  expect_error(compact(data.frame(group = "ACT", x = 0, y = 0)),
+               "only have columns for levels of groups \\(`state`\\) and positions, not `group`")
+  expect_error(compact(data.frame(state = c("ACT", "ACT"), x = 0, y = 0)),
+               "more than once: ACT")
   slice <- function(tree) {
     hexmap(ced, layout_slice(state, tree = tree))
   }
@@ -420,6 +424,72 @@ test_that("nested groups are selected columns, outermost first", {
     land = landmasses(sf::st_geometry(ced), cellsize, 0.5), cellsize = cellsize
   ))$groups
   expect_named(groups, c("half", "state"))
+})
+
+test_that("anchor moves outer and inner groups", {
+  nsw <- sf::st_coordinates(sf::st_centroid(sf::st_union(ced[ced$state == "NSW", ])))
+  # The northern half of NSW anchored south of NSW
+  anchor <- data.frame(state = "NSW", half = "north", x = nsw[1], y = nsw[2] - 5e5)
+  for (layout in list(layout_compact, layout_slice)) {
+    hex <- hexmap(ced, layout(c(state, half), gap = 0, anchor = anchor))
+    nsw_hex <- hex[hex$state == "NSW", ]
+    y <- sf::st_coordinates(sf::st_centroid(sf::st_geometry(nsw_hex)))[, 2]
+    expect_lt(mean(y[nsw_hex$half == "north"]), mean(y[nsw_hex$half == "south"]))
+    expect_true(all(group_pieces(hex, paste(hex$state, hex$half)) == 1))
+  }
+
+  # A row with a missing inner level anchors the outer group, like a row
+  # without the inner column
+  outer <- data.frame(state = "ACT", x = nsw[1] + 5e5, y = nsw[2])
+  missing_inner <- data.frame(state = "ACT", half = NA, x = nsw[1] + 5e5, y = nsw[2])
+  hex <- hexmap(ced, layout_compact(c(state, half), anchor = outer))
+  expect_equal(hexmap(ced, layout_compact(c(state, half), anchor = missing_inner)), hex)
+  xy <- centre_of(hex)
+  expect_gt(xy["ACT", "X"], xy["NSW", "X"])
+
+  # Both levels at once
+  both <- data.frame(state = c("ACT", "NSW"), half = c(NA, "north"),
+                     x = c(nsw[1] + 5e5, nsw[1]), y = c(nsw[2], nsw[2] - 5e5))
+  hex <- hexmap(ced, layout_slice(c(state, half), anchor = both))
+  expect_gt(centre_of(hex)["ACT", "X"], centre_of(hex)["NSW", "X"])
+})
+
+test_that("anchors of nested groups are validated", {
+  compact <- function(anchor) hexmap(ced, layout_compact(c(state, half), anchor = anchor))
+  expect_error(compact(data.frame(state = "NSW", half = "west", x = 0, y = 0)),
+               "unknown groups: \\(NSW, west\\)")
+  expect_error(compact(data.frame(half = "north", x = 0, y = 0)),
+               "column for the outermost groups \\(`state`\\)")
+  expect_error(compact(data.frame(state = c("NSW", NA), half = c(NA, "north"), x = 0, y = 0)),
+               "missing values only for inner levels")
+  expect_error(compact(data.frame(state = "NSW", half = c("north", "north"), x = 0, y = 0)),
+               "more than once: \\(NSW, north\\)")
+})
+
+test_that("tree can cut inner groups, named by their outer group", {
+  others <- setdiff(unique(ced$state), c("WA", "NSW"))
+  tree <- list("WA", list(NSW = list("north", "south"), others))
+  hex <- hexmap(ced, layout_slice(c(state, half), gap = 0, tree = tree))
+  expect_true(all(group_pieces(hex, paste(hex$state, hex$half)) == 1))
+  # A vector of inner groups is cut automatically, as without naming NSW
+  auto <- list("WA", list(NSW = c("north", "south"), others))
+  expect_equal(hexmap(ced, layout_slice(c(state, half), tree = auto)),
+               hexmap(ced, layout_slice(c(state, half), tree = list("WA", list("NSW", others)))))
+
+  slice <- function(tree) hexmap(ced, layout_slice(c(state, half), tree = tree))
+  expect_error(slice(list("WA", list(NSW = list("north", "west"), others))),
+               "unknown groups within NSW: west")
+  expect_error(slice(list("WA", list(NSW = "north", others))),
+               "missing groups within NSW: south")
+  expect_error(layout_slice(tree = list("WA", NSW = list("north", "north"))),
+               "more than once within NSW: north")
+  expect_error(layout_slice(tree = list("WA", "NSW", NSW = "north")),
+               "more than once: NSW")
+  expect_error(layout_slice(tree = list("WA", c(NSW = "north"))),
+               "nested list of group names")
+  expect_error(hexmap(ced, layout_slice(state, tree = list("WA", list(NSW = "north", others)))),
+               "`state` is the innermost level")
+  expect_error(slice(list("WA", list(north = "NSW", others))), "unknown groups: north")
 })
 
 test_that("gap can differ between levels of nested groups", {

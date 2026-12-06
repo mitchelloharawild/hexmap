@@ -45,6 +45,38 @@
 #' c(0.2, 0.05)`, and a border between outer groups takes the largest gap of
 #' any level it separates.
 #'
+#' @section Anchors:
+#' `anchor` ([layout_compact()], [layout_slice()]) gives positions to use in
+#' place of the centroids of some groups when arranging them, to move a group
+#' to another side of its neighbours. It is an sf object of points, which are
+#' transformed into the CRS the hexagons are made in, or a data frame with
+#' the positions as columns `x` and `y`, already in the coordinates the
+#' hexagons are made in (the CRS of the map, or the `crs` given to
+#' [hexmap()]).
+#'
+#' Its other columns name the group of each row, with a column for each level
+#' of groups named after the column of the map it selects: a column for the
+#' outermost groups (e.g. `state`), and optionally one for each inner level
+#' in turn (e.g. `area`). Each row anchors the group of the innermost level
+#' it gives, with missing values for the levels within it. A row with only
+#' an outermost group (e.g. `state = "ACT"` with `area` missing, or without
+#' an `area` column) anchors that group, and its inner groups move with it.
+#' A row with an inner group (e.g. `state = "NSW"` and `area = "city"`)
+#' anchors that inner group within its outer group, so it is placed on that
+#' side of its outer group's hexagons. For example, with `layout_compact(c(state, area))`,
+#'
+#' ```
+#' sf::st_sf(
+#'   state = c("ACT", "NSW"), area = c(NA, "city"),
+#'   geometry = sf::st_sfc(sf::st_point(c(153, -33)), sf::st_point(c(147, -36)),
+#'                         crs = 4326)
+#' )
+#' ```
+#'
+#' anchors the ACT off the coast of NSW, placing it on the east side of NSW,
+#' and anchors the city divisions of NSW in its south, placing them on the
+#' south side of the hexagons of NSW. Each group can be anchored once.
+#'
 #' @section Arguments shared by layouts:
 #' An argument has the same name, meaning and default in every layout that
 #' takes it:
@@ -61,7 +93,7 @@
 #'   `layout_repair(layout_shape())` only adds more swaps: increase the
 #'   `iterations` of [layout_shape()] instead.
 #' * `anchor` ([layout_compact()], [layout_slice()]) moves where groups are
-#'   placed relative to each other.
+#'   placed relative to each other. See the Anchors section.
 #'
 #' Arguments that set how far the map is distorted are named after what they
 #' change, and range from 0 to 1: `cartogram` is how far the whole map is
@@ -183,15 +215,17 @@ layout_diffusion <- function(group = NULL, gap = 0.1, cartogram = 0.75,
 #' Without groups, all regions are drawn as one compact block.
 #'
 #' @inheritSection layouts Groups
+#' @inheritSection layouts Anchors
 #'
 #' @inheritParams layout_shape
-#' @param anchor A data frame with columns `group` (the names of outermost
-#'   groups), `x` and `y` giving positions (in the coordinates of the map,
-#'   after any transformation by the `crs` argument of [hexmap()]) to use in
-#'   place of the centroids of some groups when arranging the circles. For
-#'   example, moving a group's anchor east of its neighbour places its block
-#'   on the east side of that neighbour. The inner groups of an anchored
-#'   group move with it.
+#' @param anchor Positions to use in place of the centroids of some groups,
+#'   as an sf object of points, or a data frame with columns `x` and `y` in
+#'   the coordinates the hexagons are made in, and a column for each level
+#'   of groups it names (see the Anchors section). An outermost group's
+#'   anchor sets the direction of its block from its neighbours, so moving it
+#'   east of a neighbour places its block on the east side of that
+#'   neighbour. An inner group's anchor moves its regions within the block of
+#'   its outer group, so it takes the hexagons on that side of the block.
 #'
 #' @inherit layouts return
 #' @examples
@@ -199,9 +233,9 @@ layout_diffusion <- function(group = NULL, gap = 0.1, cartogram = 0.75,
 #' # The 2025 Australian federal election, in Australian Albers
 #' election <- st_transform(aus_election_2025, 3577)
 #'
-#' # Compact blocks, with the ACT on the east side of NSW
-#' nsw <- st_coordinates(st_centroid(st_union(election[election$state == "NSW", ])))
-#' anchor <- data.frame(group = "ACT", x = nsw[1] + 5e5, y = nsw[2])
+#' # Compact blocks, with the ACT on the east side of NSW (anchored off the
+#' # coast, in longitude and latitude)
+#' anchor <- st_sf(state = "ACT", geometry = st_sfc(st_point(c(153, -33)), crs = 4326))
 #' election_hex <- hexmap(election, layout_compact(state, anchor = anchor))
 #' @export
 layout_compact <- function(group = NULL, gap = 0.1, anchor = NULL) {
@@ -212,7 +246,8 @@ layout_compact <- function(group = NULL, gap = 0.1, anchor = NULL) {
     groups <- get_groups(regions)
     outer <- outer_group(groups, length(regions$geometry))
     layout <- compact_tiles(regions$geometry, outer, regions$land$landmass,
-                            regions$cellsize, check_anchor(anchor, outer))
+                            regions$cellsize,
+                            anchor_levels(anchor, groups, regions$geometry))
     nest_result(list(tile = layout$tile[layout$index]), groups, gap, regions)
   }
 }
@@ -233,23 +268,28 @@ layout_compact <- function(group = NULL, gap = 0.1, anchor = NULL) {
 #' [layout_repair()] to bend them so that groups touch as they do on the map.
 #'
 #' @inheritSection layouts Groups
+#' @inheritSection layouts Anchors
 #'
 #' @inheritParams layout_shape
-#' @param tree The order in which the outermost groups are cut apart, as a
-#'   nested list of group names. Each list is cut into its elements, along
-#'   whichever axis best separates them, and each character vector of several
-#'   groups is cut automatically. For example,
+#' @param tree The order in which groups are cut apart, as a nested list of
+#'   group names. Each list is cut into its elements, along whichever axis
+#'   best separates them, and each character vector of several groups is cut
+#'   automatically. For example,
 #'   `list("WA", list(list("NT", "SA"), list("QLD", "NSW", "VIC")))` first
 #'   separates WA from the other states, then NT and SA from the eastern
-#'   states. Every group must appear exactly once. Each group is then cut
-#'   into its inner groups automatically.
-#' @param anchor A data frame with columns `group` (the names of outermost
-#'   groups), `x` and `y` giving positions (in the coordinates of the map,
-#'   after any transformation by the `crs` argument of [hexmap()]) to use in
-#'   place of the centroids of some groups when choosing each cut. For
+#'   states. Every outermost group must appear exactly once. Each group is
+#'   then cut into its inner groups automatically, unless it is given as a
+#'   list element named after it, whose value is a tree of its inner groups
+#'   in the same form: `list("WA", NSW = list("city", "country"), ...)` cuts
+#'   NSW into its city and country groups, which must each appear exactly
+#'   once. Named elements can be nested for further levels.
+#' @param anchor Positions to use in place of the centroids of some groups
+#'   when choosing each cut, as an sf object of points, or a data frame with
+#'   columns `x` and `y` in the coordinates the hexagons are made in, and a
+#'   column for each level of groups it names (see the Anchors section). For
 #'   example, moving a group's anchor east of its neighbour cuts it to the
-#'   east side of that neighbour. The inner groups of an anchored group move
-#'   with it.
+#'   east side of that neighbour. Inner groups can be anchored in the same
+#'   way, to move them within their outer group.
 #'
 #' @inherit layouts return
 #' @references
@@ -266,6 +306,16 @@ layout_compact <- function(group = NULL, gap = 0.1, anchor = NULL) {
 #' election$area <- ifelse(election$division %in% c("Sydney", "Melbourne"),
 #'                         "city", "country")
 #' election_hex <- hexmap(election, layout_slice(c(state, area), gap = c(0.2, 0.05)))
+#'
+#' # Fix the first cuts, and cut NSW into its city and country groups with the
+#' # city to the north
+#' tree <- list("WA", list(list("NT", "SA"),
+#'                         list("QLD", NSW = list("city", "country"), "ACT", "VIC")),
+#'              "TAS")
+#' anchor <- st_sf(state = "NSW", area = "city",
+#'                 geometry = st_sfc(st_point(c(149, -29)), crs = 4326))
+#' election_hex <- hexmap(election, layout_slice(c(state, area), tree = tree,
+#'                                               anchor = anchor))
 #' @export
 layout_slice <- function(group = NULL, gap = 0.1, tree = NULL, anchor = NULL) {
   get_groups <- capture_group(enquo(group))
@@ -274,10 +324,10 @@ layout_slice <- function(group = NULL, gap = 0.1, tree = NULL, anchor = NULL) {
   check_tree_shape(tree)
   function(regions) {
     groups <- get_groups(regions)
-    outer <- outer_group(groups, length(regions$geometry))
     layout <- slice_tiles(regions$geometry, groups, regions$land$landmass,
-                          regions$cellsize, check_anchor(anchor, outer),
-                          check_tree(tree, outer))
+                          regions$cellsize,
+                          anchor_levels(anchor, groups, regions$geometry),
+                          check_tree(tree, groups))
     # Every level of groups is cut apart by the slices
     list(tile = layout$tile[layout$index], groups = groups,
          gap = level_gap(gap, groups))
@@ -424,13 +474,22 @@ tile_result <- function(tile) {
   list(tile = tile, point = point, warp = warp)
 }
 
-# Checks that anchor is a data frame of group positions, before the groups
-# are known
+# Checks that anchor is an sf object of points with a CRS, or a data frame
+# with positions `x` and `y`, before the groups are known
+#' @importFrom sf st_geometry st_geometry_type st_is_empty
 check_anchor_shape <- function(anchor) {
   if (is.null(anchor)) return(invisible())
-  if (!is.data.frame(anchor) || !all(c("group", "x", "y") %in% names(anchor))) {
-    stop("`anchor` must be a data frame with columns `group`, `x` and `y`.",
-         call. = FALSE)
+  if (inherits(anchor, "sf")) {
+    geometry <- st_geometry(anchor)
+    if (!all(st_geometry_type(geometry) == "POINT") || any(st_is_empty(geometry))) {
+      stop("The geometry of `anchor` must be points.", call. = FALSE)
+    }
+    check_has_crs(anchor, "anchor")
+    return(invisible())
+  }
+  if (!is.data.frame(anchor) || !all(c("x", "y") %in% names(anchor))) {
+    stop("`anchor` must be an sf object of points, or a data frame with ",
+         "columns `x` and `y`.", call. = FALSE)
   }
   if (!is.numeric(anchor$x) || !is.numeric(anchor$y) ||
       anyNA(anchor$x) || anyNA(anchor$y)) {
@@ -438,50 +497,188 @@ check_anchor_shape <- function(anchor) {
   }
 }
 
-# Converts group anchors to a matrix of coordinates named by group
-check_anchor <- function(anchor, group) {
+# Matches the rows of anchor to groups. Each row gives a group at some level
+# by its value at each level down to that one (outermost first), with
+# missing values in the columns of inner levels. Returns, for each level of
+# groups, the group of each region (`key`, see nest_key()) and the anchor of
+# that group (`xy`, a matrix with a row for each region, NA where the group
+# isn't anchored), with positions in the CRS of geometry.
+#' @importFrom sf st_coordinates st_crs st_drop_geometry st_geometry st_transform
+anchor_levels <- function(anchor, groups, geometry) {
   if (is.null(anchor)) return(NULL)
   check_anchor_shape(anchor)
-  unknown <- setdiff(anchor$group, group)
-  if (length(unknown)) {
-    stop("`anchor` contains unknown groups: ",
-         paste(unknown, collapse = ", "), call. = FALSE)
+  if (is.null(groups)) {
+    stop("`anchor` moves groups, so the layout needs groups, such as ",
+         "`layout_compact(state, anchor = anchor)`.", call. = FALSE)
   }
-  matrix(c(anchor$x, anchor$y), ncol = 2,
-         dimnames = list(as.character(anchor$group), NULL))
+  if (inherits(anchor, "sf")) {
+    point <- st_transform(st_geometry(anchor), st_crs(geometry))
+    xy <- st_coordinates(point)[, 1:2, drop = FALSE]
+    data <- as.data.frame(st_drop_geometry(anchor))
+  } else {
+    xy <- cbind(anchor$x, anchor$y)
+    data <- as.data.frame(anchor)[setdiff(names(anchor), c("x", "y"))]
+  }
+
+  # The columns of anchor are the outermost levels of groups
+  level <- names(groups)
+  extra <- setdiff(names(data), level)
+  if (length(extra)) {
+    stop("`anchor` must only have columns for levels of groups (",
+         paste0("`", level, "`", collapse = ", "), ") and positions, not ",
+         paste0("`", extra, "`", collapse = ", "), ".", call. = FALSE)
+  }
+  k <- match(names(data), level)
+  if (!length(k) || !setequal(k, seq_along(k))) {
+    stop("`anchor` must have a column for the outermost groups (`", level[1],
+         "`), and for each level of groups within it down to the innermost ",
+         "level it anchors.", call. = FALSE)
+  }
+  data <- data[order(k)]
+
+  # The level each row anchors: the number of values given, outermost first
+  given <- vapply(data, function(x) !is.na(x), logical(nrow(data)))
+  given <- matrix(given, nrow(data))
+  depth <- rowSums(given)
+  if (any(depth == 0) || any(given != (col(given) <= depth))) {
+    stop("Each row of `anchor` must give the outermost group, and the group at ",
+         "each level within it down to the group it anchors, with missing ",
+         "values only for inner levels.", call. = FALSE)
+  }
+
+  label <- function(values, k) {
+    do.call(paste, c(unname(lapply(values[seq_len(k)], as.character)), sep = "\r"))
+  }
+  row_label <- vapply(seq_len(nrow(data)), function(r) {
+    label(data[r, , drop = FALSE], depth[r])
+  }, character(1))
+  shown <- vapply(seq_len(nrow(data)), function(r) {
+    group_label(vapply(data[r, seq_len(depth[r]), drop = FALSE], as.character, character(1)))
+  }, character(1))
+  repeated <- duplicated(paste(depth, row_label))
+  if (any(repeated)) {
+    stop("`anchor` contains groups more than once: ",
+         paste(unique(shown[repeated]), collapse = ", "), call. = FALSE)
+  }
+
+  n <- nrow(groups)
+  lapply(seq_along(level), function(k) {
+    at <- matrix(NA_real_, n, 2)
+    rows <- which(depth == k)
+    if (length(rows)) {
+      region <- match(label(groups, k), row_label[rows])
+      unknown <- setdiff(rows, rows[unique(region[!is.na(region)])])
+      if (length(unknown)) {
+        stop("`anchor` contains unknown groups: ",
+             paste(shown[unknown], collapse = ", "), call. = FALSE)
+      }
+      at[!is.na(region), ] <- xy[rows[region[!is.na(region)]], , drop = FALSE]
+    }
+    list(key = nest_key(groups, k), xy = at)
+  })
 }
 
-# Checks that a slicing tree is a nested list of group names, before the
-# groups are known
-check_tree_shape <- function(tree) {
-  if (is.null(tree)) return(invisible())
-  name <- if (is.list(tree) || is.character(tree)) unlist(tree)
-  if (!is.character(name)) {
-    stop("`tree` must be a nested list of group names.", call. = FALSE)
+# Moves the positions xy of each anchored group (on each landmass) together,
+# so that their mean position, weighted by size, is at the group's anchor.
+# key is the group of each position, and at its anchor (NA if not anchored).
+move_to_anchor <- function(xy, size, key, at, land) {
+  for (i in split(seq_len(nrow(xy)), interaction(key, land, drop = TRUE))) {
+    if (is.na(at[i[1], 1])) next
+    middle <- colSums(xy[i, , drop = FALSE] * size[i]) / sum(size[i])
+    xy[i, ] <- sweep(xy[i, , drop = FALSE], 2, at[i[1], ] - middle, "+")
   }
-  repeated <- unique(name[duplicated(name)])
+  xy
+}
+
+# A group named by its value at each level, outermost first, for messages
+group_label <- function(values) {
+  if (length(values) == 1) values else paste0("(", paste(values, collapse = ", "), ")")
+}
+
+# The groups named at the level of a node of a slicing tree, in order, and
+# the subtrees of those given as named elements (whose subtrees name their
+# inner groups). Unnamed lists are part of the same level.
+tree_scope <- function(node) {
+  if (is.character(node)) return(list(name = node, inner = list()))
+  name <- character()
+  inner <- list()
+  label <- names(node)
+  for (i in seq_along(node)) {
+    if (!is.null(label) && nzchar(label[i])) {
+      name <- c(name, label[i])
+      inner <- c(inner, list(list(name = label[i], tree = node[[i]])))
+    } else {
+      scope <- tree_scope(node[[i]])
+      name <- c(name, scope$name)
+      inner <- c(inner, scope$inner)
+    }
+  }
+  list(name = name, inner = inner)
+}
+
+# Checks that a slicing tree is a nested list of group names, each named once
+# at its level, before the groups are known
+check_tree_shape <- function(tree, path = character()) {
+  if (is.null(tree)) return(invisible())
+  valid <- function(node) {
+    if (is.character(node)) return(length(node) > 0 && !anyNA(node) && is.null(names(node)))
+    is.list(node) && length(node) > 0 && all(vapply(node, valid, logical(1)))
+  }
+  if (!valid(tree)) {
+    stop("`tree` must be a nested list of group names, with the inner groups ",
+         "of a group as a list element named after it.", call. = FALSE)
+  }
+  scope <- tree_scope(tree)
+  repeated <- unique(scope$name[duplicated(scope$name)])
   if (length(repeated)) {
-    stop("`tree` contains groups more than once: ",
+    stop("`tree` contains groups more than once", within_label(path), ": ",
          paste(repeated, collapse = ", "), call. = FALSE)
   }
+  for (inner in scope$inner) check_tree_shape(inner$tree, c(path, inner$name))
 }
 
-# Checks that a slicing tree names every group exactly once
-check_tree <- function(tree, group) {
+within_label <- function(path) {
+  if (length(path)) paste0(" within ", group_label(path)) else ""
+}
+
+# Checks that a slicing tree names each group of its level exactly once, and
+# that named elements are groups with inner groups
+check_tree <- function(tree, groups) {
   if (is.null(tree)) return(NULL)
   check_tree_shape(tree)
-  name <- unlist(tree)
-  unknown <- setdiff(name, group)
+  if (is.null(groups)) {
+    stop("`tree` cuts apart groups, so the layout needs groups, such as ",
+         "`layout_slice(state, tree = tree)`.", call. = FALSE)
+  }
+  check_tree_groups(tree, groups, rep(TRUE, nrow(groups)))
+  tree
+}
+
+# Checks the groups named by a node of a tree, at the level within the groups
+# of path (the regions within)
+check_tree_groups <- function(node, groups, within, path = character()) {
+  k <- length(path) + 1
+  if (k > ncol(groups)) {
+    stop("`tree` gives inner groups of ", group_label(path), ", but `",
+         names(groups)[k - 1], "` is the innermost level of groups.", call. = FALSE)
+  }
+  value <- unique(as.character(groups[[k]][within]))
+  scope <- tree_scope(node)
+  unknown <- setdiff(scope$name, value)
   if (length(unknown)) {
-    stop("`tree` contains unknown groups: ",
+    stop("`tree` contains unknown groups", within_label(path), ": ",
          paste(unknown, collapse = ", "), call. = FALSE)
   }
-  missing <- setdiff(as.character(group), name)
+  missing <- setdiff(value, scope$name)
   if (length(missing)) {
-    stop("`tree` is missing groups: ",
+    stop("`tree` is missing groups", within_label(path), ": ",
          paste(missing, collapse = ", "), call. = FALSE)
   }
-  tree
+  for (inner in scope$inner) {
+    check_tree_groups(inner$tree, groups,
+                      within & as.character(groups[[k]]) == inner$name,
+                      c(path, inner$name))
+  }
 }
 
 check_number <- function(x, min, max) {

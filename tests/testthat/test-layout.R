@@ -38,7 +38,7 @@ test_that("layout arguments are validated when the layout is created", {
   expect_error(layout_shape(shape = 1.5), "`shape` must be a number between 0 and 1")
   expect_error(layout_shape(resolution = 8), "`resolution`")
   expect_error(layout_repair(layout_compact(), iterations = -1), "`iterations`")
-  expect_error(layout_compact(anchor = c(x = 1, y = 2)), "`anchor` must be a data frame")
+  expect_error(layout_compact(anchor = c(x = 1, y = 2)), "`anchor` must be an sf object of points")
   expect_error(layout_slice(anchor = data.frame(group = "ACT", x = "a", y = 1)),
                "`x` and `y` must be numbers")
   expect_error(layout_slice(tree = 1:3), "`tree` must be a nested list of group names")
@@ -46,7 +46,7 @@ test_that("layout arguments are validated when the layout is created", {
 })
 
 test_that("anchor and tree groups are checked against the map's groups", {
-  anchor <- data.frame(group = "Atlantis", x = 0, y = 0)
+  anchor <- data.frame(state = "Atlantis", x = 0, y = 0)
   expect_error(hexmap(election, layout_compact(state, anchor = anchor)),
                "unknown groups: Atlantis")
   expect_error(hexmap(election, layout_slice(state, tree = list("WA", "NT"))),
@@ -59,7 +59,7 @@ test_that("layouts with renamed arguments run on the bundled data", {
   expect_length(unique(sf::st_geometry(hex)), nrow(election))
 
   nsw <- sf::st_coordinates(sf::st_centroid(sf::st_union(election[election$state == "NSW", ])))
-  anchor <- data.frame(group = "ACT", x = nsw[1] + 5e5, y = nsw[2])
+  anchor <- data.frame(state = "ACT", x = nsw[1] + 5e5, y = nsw[2])
   hex <- hexmap(election, layout_compact(state, gap = 0, anchor = anchor))
   centre <- sf::st_coordinates(sf::st_centroid(sf::st_geometry(hex)))[, 1]
   expect_gt(mean(centre[hex$state == "ACT"]), mean(centre[hex$state == "NSW"]))
@@ -91,4 +91,27 @@ test_that("an empty selection of groups is no groups", {
   expect_equal(hexmap(election, layout_compact(NULL)), ungrouped)
   expect_equal(hexmap(election, layout_compact(c())), ungrouped)
   expect_equal(hexmap(election, layout_compact(all_of(character()))), ungrouped)
+})
+
+test_that("anchor can be an sf object of points, transformed to the CRS of the hexagons", {
+  point <- sf::st_sfc(sf::st_point(c(153, -33)), crs = 4326)
+  anchor <- sf::st_sf(state = "ACT", geometry = point)
+  xy <- sf::st_coordinates(sf::st_transform(point, 3577))
+  plain <- data.frame(state = "ACT", x = xy[1], y = xy[2])
+  expect_equal(hexmap(election, layout_compact(state, anchor = anchor)),
+               hexmap(election, layout_compact(state, anchor = plain)))
+  expect_equal(hexmap(election, layout_slice(state, anchor = anchor)),
+               hexmap(election, layout_slice(state, anchor = plain)))
+
+  expect_error(layout_compact(anchor = sf::st_set_crs(anchor, NA)),
+               "`anchor` must have a coordinate reference system")
+  line <- sf::st_sf(state = "ACT", geometry = sf::st_sfc(
+    sf::st_linestring(rbind(c(150, -33), c(153, -33))), crs = 4326))
+  expect_error(layout_compact(anchor = line), "must be points")
+})
+
+test_that("anchor and tree need groups", {
+  anchor <- data.frame(state = "ACT", x = 0, y = 0)
+  expect_error(hexmap(election, layout_compact(anchor = anchor)), "needs groups")
+  expect_error(hexmap(election, layout_slice(tree = list("WA", "NT"))), "needs groups")
 })

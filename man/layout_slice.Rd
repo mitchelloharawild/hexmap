@@ -18,22 +18,26 @@ hexagon width, from 0 to 1, or a vector with one for each level of nested
 groups (outermost first). The hexagons along group borders are trimmed to
 make this gap, so they are slightly smaller than other hexagons.}
 
-\item{tree}{The order in which the outermost groups are cut apart, as a
-nested list of group names. Each list is cut into its elements, along
-whichever axis best separates them, and each character vector of several
-groups is cut automatically. For example,
+\item{tree}{The order in which groups are cut apart, as a nested list of
+group names. Each list is cut into its elements, along whichever axis
+best separates them, and each character vector of several groups is cut
+automatically. For example,
 \code{list("WA", list(list("NT", "SA"), list("QLD", "NSW", "VIC")))} first
 separates WA from the other states, then NT and SA from the eastern
-states. Every group must appear exactly once. Each group is then cut
-into its inner groups automatically.}
+states. Every outermost group must appear exactly once. Each group is
+then cut into its inner groups automatically, unless it is given as a
+list element named after it, whose value is a tree of its inner groups
+in the same form: \code{list("WA", NSW = list("city", "country"), ...)} cuts
+NSW into its city and country groups, which must each appear exactly
+once. Named elements can be nested for further levels.}
 
-\item{anchor}{A data frame with columns \code{group} (the names of outermost
-groups), \code{x} and \code{y} giving positions (in the coordinates of the map,
-after any transformation by the \code{crs} argument of \code{\link[=hexmap]{hexmap()}}) to use in
-place of the centroids of some groups when choosing each cut. For
+\item{anchor}{Positions to use in place of the centroids of some groups
+when choosing each cut, as an sf object of points, or a data frame with
+columns \code{x} and \code{y} in the coordinates the hexagons are made in, and a
+column for each level of groups it names (see the Anchors section). For
 example, moving a group's anchor east of its neighbour cuts it to the
-east side of that neighbour. The inner groups of an anchored group move
-with it.}
+east side of that neighbour. Inner groups can be anchored in the same
+way, to move them within their outer group.}
 }
 \value{
 A layout function, for the \code{layout} argument of \code{\link[=hexmap]{hexmap()}}.
@@ -78,6 +82,39 @@ as for outer groups). \code{gap} can give a gap for each level, such as \code{ga
 any level it separates.
 }
 
+\section{Anchors}{
+
+\code{anchor} (\code{\link[=layout_compact]{layout_compact()}}, \code{\link[=layout_slice]{layout_slice()}}) gives positions to use in
+place of the centroids of some groups when arranging them, to move a group
+to another side of its neighbours. It is an sf object of points, which are
+transformed into the CRS the hexagons are made in, or a data frame with
+the positions as columns \code{x} and \code{y}, already in the coordinates the
+hexagons are made in (the CRS of the map, or the \code{crs} given to
+\code{\link[=hexmap]{hexmap()}}).
+
+Its other columns name the group of each row, with a column for each level
+of groups named after the column of the map it selects: a column for the
+outermost groups (e.g. \code{state}), and optionally one for each inner level
+in turn (e.g. \code{area}). Each row anchors the group of the innermost level
+it gives, with missing values for the levels within it. A row with only
+an outermost group (e.g. \code{state = "ACT"} with \code{area} missing, or without
+an \code{area} column) anchors that group, and its inner groups move with it.
+A row with an inner group (e.g. \code{state = "NSW"} and \code{area = "city"})
+anchors that inner group within its outer group, so it is placed on that
+side of its outer group's hexagons. For example, with \code{layout_compact(c(state, area))},
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{sf::st_sf(
+  state = c("ACT", "NSW"), area = c(NA, "city"),
+  geometry = sf::st_sfc(sf::st_point(c(153, -33)), sf::st_point(c(147, -36)),
+                        crs = 4326)
+)
+}\if{html}{\out{</div>}}
+
+anchors the ACT off the coast of NSW, placing it on the east side of NSW,
+and anchors the city divisions of NSW in its south, placing them on the
+south side of the hexagons of NSW. Each group can be anchored once.
+}
+
 \examples{
 library(sf)
 # The 2025 Australian federal election, in Australian Albers
@@ -88,6 +125,16 @@ election <- st_transform(aus_election_2025, 3577)
 election$area <- ifelse(election$division \%in\% c("Sydney", "Melbourne"),
                         "city", "country")
 election_hex <- hexmap(election, layout_slice(c(state, area), gap = c(0.2, 0.05)))
+
+# Fix the first cuts, and cut NSW into its city and country groups with the
+# city to the north
+tree <- list("WA", list(list("NT", "SA"),
+                        list("QLD", NSW = list("city", "country"), "ACT", "VIC")),
+             "TAS")
+anchor <- st_sf(state = "NSW", area = "city",
+                geometry = st_sfc(st_point(c(149, -29)), crs = 4326))
+election_hex <- hexmap(election, layout_slice(c(state, area), tree = tree,
+                                              anchor = anchor))
 }
 \references{
 Wood, J., & Dykes, J. (2008). Spatially ordered treemaps. \emph{IEEE
