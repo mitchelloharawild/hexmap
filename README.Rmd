@@ -51,7 +51,7 @@ hex <- hexmap(aus_election_2025, layout_shape(state))
 plot(hex["state"])
 ```
 
-Choose another layout to change how the groups are arranged. Groups can also be nested, such as `layout_shape(state / region)`, to keep regions together within each state. See [`vignette("layouts")`](https://pkg.mitchelloharawild.com/hexmap/articles/layouts.html) for how the layouts compare.
+Choose another layout to change how the groups are arranged. Groups are columns of the map, selected as in `dplyr::select()`, and selecting several nests them, such as `layout_shape(c(state, region))`, to keep regions together within each state. See [`vignette("layouts")`](https://pkg.mitchelloharawild.com/hexmap/articles/layouts.html) for how the layouts compare.
 
 ```{r usage-layout, message = FALSE, fig.width = 6, fig.height = 4.5, out.width = "70%"}
 hex <- hexmap(aus_election_2025, layout_compact(state))
@@ -65,11 +65,11 @@ hex <- hexmap(aus_election_2025, layout_shape(state), crs = 3577)
 plot(hex["state"])
 ```
 
-Given a geometry column, `hexmap()` returns a geometry column of hexagons, so you can keep both:
+Given a geometry column, `hexmap()` returns a geometry column of hexagons, so you can keep both. Groups are columns of the map, so this works only without groups:
 
 ```{r usage-column, message = FALSE}
 aus_election_2025 |>
-  dplyr::mutate(hex = hexmap(geometry, layout_shape(state)))
+  dplyr::mutate(hex = hexmap(geometry))
 ```
 
 ## Example: the 2025 Australian federal election

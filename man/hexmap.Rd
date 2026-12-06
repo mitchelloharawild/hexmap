@@ -8,7 +8,8 @@ hexmap(object, layout = layout_shape(), island_gap = 0.5, crs = NULL, ...)
 }
 \arguments{
 \item{object}{An sf object, or a geometry column (sfc), of regions in a
-projected or longitude/latitude coordinate reference system.}
+projected or longitude/latitude coordinate reference system. Groups are
+columns of the map, so a layout with groups needs an sf object.}
 
 \item{layout}{How the hexagons, and the groups of regions, are arranged,
 as a layout function such as \code{\link[=layout_shape]{layout_shape()}} (the default),
@@ -32,8 +33,9 @@ now arguments of the layout, such as \code{layout_shape(state, gap = 0.1)}.}
 For an sf object, \code{object} with its geometry replaced by hexagons, keeping
 all of its other columns and the order of its rows, so the hexagons can be
 joined to or compared with the original regions. For a geometry column, a
-geometry column of hexagons in the same order, so \code{hexmap()} can be used
-within \code{dplyr::mutate()} to add the hexagons as another geometry column.
+geometry column of hexagons in the same order, so \code{hexmap()} (without
+groups) can be used within \code{dplyr::mutate()} to add the hexagons as
+another geometry column.
 The hexagons are in the coordinate reference system they were made in.
 }
 \description{
@@ -52,7 +54,9 @@ The hexagons are arranged by \code{layout}, which also sets the groups of
 regions (e.g. states) to keep together, such as
 \code{layout_shape(state)}. The hexagons of each group are kept contiguous,
 and a gap is cut along the borders between groups, so that each group is
-visually distinct. Groups can be nested, such as \code{layout_shape(state / region)}, to keep regions together within each state. Groups usually need
+visually distinct. Groups are columns of the map, and selecting several
+columns nests them, such as \code{layout_shape(c(state, region))}, to keep
+regions together within each state. Groups usually need
 a very different area of hexagons than they cover on the map, so the map
 is distorted to fit them, and each layout distorts it differently. Without
 groups, all regions form a single group, so the layout only sets the shape
@@ -98,10 +102,9 @@ ggplot(hexmap(election, layout_shape(state), crs = globe)) +
 }
 \dontshow{\}) # examplesIf}
 \dontshow{if (requireNamespace("dplyr", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-\donttest{
-# Add the hexagons as a second geometry column, alongside the regions
-election <- dplyr::mutate(election, hex = hexmap(geometry, layout_shape(state)))
-}
+# Add the hexagons (without groups) as a second geometry column, alongside
+# the regions
+election <- dplyr::mutate(election, hex = hexmap(geometry))
 \dontshow{\}) # examplesIf}
 }
 \seealso{

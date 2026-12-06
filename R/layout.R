@@ -22,17 +22,18 @@
 #' rectangle of hexagons.
 #'
 #' @section Groups:
-#' `group` is evaluated when the layout is used by [hexmap()], as a column of
-#' the map, or else as a variable where the layout was created. It can be a
-#' column given unquoted (`group = state`) or as a string (`group =
-#' "state"`), or a vector with one value for each region. To use a layout
-#' with a geometry column, such as inside `dplyr::mutate()`, create it where
-#' the groups can be found, as in
-#' `mutate(hex = hexmap(geometry, layout_shape(state)))`.
+#' `group` selects columns of the map, in the same way as
+#' `dplyr::select()` (see [tidyselect::language]): a column given unquoted
+#' (`group = state`) or as a string (`group = "state"`), several columns
+#' (`group = c(state, region)`), or a character vector of column names in a
+#' variable (`group = all_of(cols)`). The columns are selected when the layout
+#' is used by [hexmap()], so one layout can be used with several maps. An
+#' empty selection, like the default, means no groups. Groups are columns of
+#' the map, so a layout with groups needs an sf object rather than a geometry
+#' column.
 #'
-#' Nested groups are separated by `/`, outermost first, such as `state /
-#' region` for regions within states (or given as a character vector of
-#' column names, such as `c("state", "region")`). Inner groups are nested in
+#' Selecting several columns gives nested groups, outermost first, such as
+#' `c(state, region)` for regions within states. Inner groups are nested in
 #' their outer groups, so a region named "North" in two states is two groups.
 #' The hexagons of each group are contiguous at every level, and each inner
 #' group is kept within the hexagons of its outer group. [layout_slice()]
@@ -155,7 +156,7 @@ NULL
 #' @export
 layout_diffusion <- function(group = NULL, gap = 0.1, cartogram = 0.75,
                              resolution = 256, proximity = 0.1) {
-  get_groups <- capture_group(substitute(group), parent.frame())
+  get_groups <- capture_group(enquo(group))
   check_gap(gap)
   check_number(cartogram, 0, 1)
   check_number(resolution, 16, Inf)
@@ -204,7 +205,7 @@ layout_diffusion <- function(group = NULL, gap = 0.1, cartogram = 0.75,
 #' election_hex <- hexmap(election, layout_compact(state, anchor = anchor))
 #' @export
 layout_compact <- function(group = NULL, gap = 0.1, anchor = NULL) {
-  get_groups <- capture_group(substitute(group), parent.frame())
+  get_groups <- capture_group(enquo(group))
   check_gap(gap)
   check_anchor_shape(anchor)
   function(regions) {
@@ -264,10 +265,10 @@ layout_compact <- function(group = NULL, gap = 0.1, anchor = NULL) {
 #' # wider gap between states
 #' election$area <- ifelse(election$division %in% c("Sydney", "Melbourne"),
 #'                         "city", "country")
-#' election_hex <- hexmap(election, layout_slice(state / area, gap = c(0.2, 0.05)))
+#' election_hex <- hexmap(election, layout_slice(c(state, area), gap = c(0.2, 0.05)))
 #' @export
 layout_slice <- function(group = NULL, gap = 0.1, tree = NULL, anchor = NULL) {
-  get_groups <- capture_group(substitute(group), parent.frame())
+  get_groups <- capture_group(enquo(group))
   check_gap(gap)
   check_anchor_shape(anchor)
   check_tree_shape(tree)
@@ -303,12 +304,11 @@ layout_slice <- function(group = NULL, gap = 0.1, tree = NULL, anchor = NULL) {
 #'
 #' @inheritSection layouts Groups
 #'
-#' @param group The groups of regions to keep together (e.g. states), as a
-#'   column of the map given unquoted (`state`) or as a string (`"state"`),
-#'   or as a vector with one value for each region. Nested groups are
-#'   separated by `/`, outermost first (`state / region`). See the Groups
-#'   section. Without groups (or if `group` evaluates to `NULL`), all regions
-#'   form one group.
+#' @param group The columns of the map that give the groups of regions to
+#'   keep together (e.g. states), selected as in `dplyr::select()`, such as
+#'   `state`, `"state"` or `all_of(cols)`. Several columns give nested groups,
+#'   outermost first, such as `c(state, region)`. See the Groups section.
+#'   Without groups (or with an empty selection), all regions form one group.
 #' @param gap The width of the gap between groups, as a fraction of the
 #'   hexagon width, from 0 to 1, or a vector with one for each level of nested
 #'   groups (outermost first). The hexagons along group borders are trimmed to
@@ -344,7 +344,7 @@ layout_slice <- function(group = NULL, gap = 0.1, tree = NULL, anchor = NULL) {
 #' @export
 layout_shape <- function(group = NULL, gap = 0.1, shape = 0.4,
                              resolution = 256, iterations = 30) {
-  get_groups <- capture_group(substitute(group), parent.frame())
+  get_groups <- capture_group(enquo(group))
   check_gap(gap)
   check_number(shape, 0, 1)
   check_number(resolution, 16, Inf)

@@ -71,21 +71,24 @@ test_that("groups are evaluated when the layout is used", {
   expect_equal(nrow(hexmap(election, layout)), nrow(election))
   expect_equal(nrow(hexmap(election[election$state != "WA", ], layout)),
                sum(election$state != "WA"))
-  # A variable where the layout was created
-  by_state <- election$state
-  expect_equal(hexmap(election, layout_compact(by_state)), hexmap(election, layout))
+  # Columns selected by tidyselect
+  cols <- "state"
+  expect_equal(hexmap(election, layout_compact(all_of(cols))), hexmap(election, layout))
+  expect_equal(hexmap(election, layout_compact(starts_with("sta"))), hexmap(election, layout))
 })
 
 test_that("the tree of a slice layout names outer groups, which are cut into inner groups", {
   election$area <- ifelse(election$division %in% c("Sydney", "Melbourne"), "city", "country")
   tree <- list("WA", list(list("NT", "SA"), list("QLD", "NSW", "ACT", "VIC")), "TAS")
-  hex <- hexmap(election, layout_slice(state / area, tree = tree))
+  hex <- hexmap(election, layout_slice(c(state, area), tree = tree))
   expect_equal(nrow(hex), nrow(election))
-  expect_error(hexmap(election, layout_slice(state / area, tree = list("city", "country"))),
+  expect_error(hexmap(election, layout_slice(c(state, area), tree = list("city", "country"))),
                "unknown groups")
 })
 
-test_that("groups that evaluate to NULL are no groups", {
-  group <- NULL
-  expect_equal(hexmap(election, layout_compact(group)), hexmap(election, layout_compact()))
+test_that("an empty selection of groups is no groups", {
+  ungrouped <- hexmap(election, layout_compact())
+  expect_equal(hexmap(election, layout_compact(NULL)), ungrouped)
+  expect_equal(hexmap(election, layout_compact(c())), ungrouped)
+  expect_equal(hexmap(election, layout_compact(all_of(character()))), ungrouped)
 })

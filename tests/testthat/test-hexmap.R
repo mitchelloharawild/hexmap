@@ -68,13 +68,13 @@ centre_of <- function(x) {
 
 # Each layout, given the name of the column of groups and the gap
 layouts <- list(
-  function(g, gap = 0.1) layout_shape(g, gap = gap),
-  function(g, gap = 0.1) layout_repair(layout_diffusion(g, gap = gap)),
-  function(g, gap = 0.1) layout_diffusion(g, gap = gap, cartogram = 0),
-  function(g, gap = 0.1) layout_diffusion(g, gap = gap, cartogram = 1),
-  function(g, gap = 0.1) layout_compact(g, gap = gap),
-  function(g, gap = 0.1) layout_repair(layout_compact(g, gap = gap)),
-  function(g, gap = 0.1) layout_slice(g, gap = gap)
+  function(g, gap = 0.1) layout_shape(all_of(g), gap = gap),
+  function(g, gap = 0.1) layout_repair(layout_diffusion(all_of(g), gap = gap)),
+  function(g, gap = 0.1) layout_diffusion(all_of(g), gap = gap, cartogram = 0),
+  function(g, gap = 0.1) layout_diffusion(all_of(g), gap = gap, cartogram = 1),
+  function(g, gap = 0.1) layout_compact(all_of(g), gap = gap),
+  function(g, gap = 0.1) layout_repair(layout_compact(all_of(g), gap = gap)),
+  function(g, gap = 0.1) layout_slice(all_of(g), gap = gap)
 )
 
 # The pairs of states whose tiles touch
@@ -251,7 +251,6 @@ test_that("hexmap() separates groups with a gap", {
 test_that("inputs are validated", {
   no_crs <- sf::st_set_crs(ced, NA)
   expect_error(hexmap(no_crs), "projected")
-  expect_error(hexmap(ced, layout_compact(state[1:3])), "one value for each region")
   empty <- ced[1:3, ]
   sf::st_geometry(empty)[2] <- sf::st_polygon()
   expect_error(hexmap(empty), "empty")
@@ -346,13 +345,14 @@ test_that("hexmap() accepts a geometry column", {
   expect_s3_class(hex, "sfc")
   expect_equal(hex, sf::st_geometry(hexmap(ced)))
 
-  group <- ced$state
-  grouped <- hexmap(geometry, layout_compact(group))
-  expect_equal(grouped, sf::st_geometry(hexmap(ced, layout_compact(state))))
+  # Groups are columns of the map, so they need an sf object
+  expect_error(hexmap(geometry, layout_compact(state)), "needs an sf object")
+  expect_error(hexmap(geometry, layout_compact("state")), "needs an sf object")
+  expect_equal(hexmap(geometry, layout_compact(c())), hexmap(geometry, layout_compact()))
 
   skip_if_not_installed("dplyr")
-  with_hex <- dplyr::mutate(ced, hex = hexmap(geometry, layout_compact(state)))
-  expect_equal(with_hex$hex, grouped)
+  with_hex <- dplyr::mutate(ced, hex = hexmap(geometry))
+  expect_equal(with_hex$hex, hex)
   expect_equal(with_hex$geometry, geometry)
 })
 
@@ -361,11 +361,11 @@ test_that("group can be a column name", {
     hexmap(ced, layout_compact("state")),
     hexmap(ced, layout_compact(state))
   )
-  # Strings that aren't columns, or with a geometry column, hint at the column
-  expect_error(hexmap(ced, layout_compact("states")), "unquoted")
-  expect_error(hexmap(sf::st_geometry(ced), layout_compact("state")), "unquoted")
-  # Unknown columns name the groups
-  expect_error(hexmap(ced, layout_compact(stat)), "Could not find the groups `stat`")
+  # Unknown columns are named by tidyselect
+  expect_error(hexmap(ced, layout_compact("states")), "`states` doesn't exist")
+  expect_error(hexmap(ced, layout_compact(stat)), "`stat` doesn't exist")
+  # Renamed columns can't name the groups
+  expect_error(hexmap(ced, layout_compact(c(s = state))), "rename")
 })
 
 test_that("groups given to hexmap() point to the layout", {
@@ -401,7 +401,7 @@ test_that("nested groups are contiguous at every level, within their outer group
   # Layouts that place the outer groups first keep their hexagons
   for (layout in list(layout_shape, layout_diffusion, layout_compact)) {
     outer <- hexmap(ced, layout(state, gap = 0))
-    nested <- hexmap(ced, layout(state / half, gap = 0))
+    nested <- hexmap(ced, layout(c(state, half), gap = 0))
     for (s in unique(ced$state)) {
       expect_setequal(sf::st_geometry(nested)[ced$state == s],
                       sf::st_geometry(outer)[ced$state == s])
@@ -409,16 +409,21 @@ test_that("nested groups are contiguous at every level, within their outer group
   }
 })
 
-test_that("nested groups can be given as column names", {
-  expect_equal(hexmap(ced, layout_compact(state / half)),
-               hexmap(ced, layout_compact(c("state", "half"))))
-  expect_equal(hexmap(ced, layout_compact(state / half)),
-               hexmap(ced, layout_compact("state" / "half")))
-  expect_error(hexmap(ced, layout_compact(c("state", "half") / band)), "not both")
+test_that("nested groups are selected columns, outermost first", {
+  nested <- hexmap(ced, layout_compact(c(state, half)))
+  expect_equal(hexmap(ced, layout_compact(c("state", "half"))), nested)
+  cols <- c("state", "half")
+  expect_equal(hexmap(ced, layout_compact(all_of(cols))), nested)
+  # The order of the selection is the order of the levels
+  groups <- layout_compact(c(half, state))(list(
+    geometry = sf::st_geometry(ced), data = sf::st_drop_geometry(ced),
+    land = landmasses(sf::st_geometry(ced), cellsize, 0.5), cellsize = cellsize
+  ))$groups
+  expect_named(groups, c("half", "state"))
 })
 
 test_that("gap can differ between levels of nested groups", {
-  hex <- hexmap(ced, layout_compact(state / half, gap = c(0.2, 0.05)))
+  hex <- hexmap(ced, layout_compact(c(state, half), gap = c(0.2, 0.05)))
   size <- sqrt(2 * max(as.numeric(sf::st_area(hex))) / sqrt(3))
   between <- function(a, b) {
     as.numeric(sf::st_distance(sf::st_union(sf::st_geometry(hex)[a]),

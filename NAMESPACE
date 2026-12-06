@@ -6,6 +6,10 @@ export(layout_diffusion)
 export(layout_repair)
 export(layout_shape)
 export(layout_slice)
+importFrom(rlang,
+  enquo,
+  quo_is_null
+)
 importFrom(sf,
   "st_crs<-",
   "st_geometry<-",
@@ -39,3 +43,4 @@ importFrom(sf,
   st_transform,
   st_union
 )
+importFrom(tidyselect,eval_select)

@@ -13,12 +13,11 @@ layout_shape(
 )
 }
 \arguments{
-\item{group}{The groups of regions to keep together (e.g. states), as a
-column of the map given unquoted (\code{state}) or as a string (\code{"state"}),
-or as a vector with one value for each region. Nested groups are
-separated by \code{/}, outermost first (\code{state / region}). See the Groups
-section. Without groups (or if \code{group} evaluates to \code{NULL}), all regions
-form one group.}
+\item{group}{The columns of the map that give the groups of regions to
+keep together (e.g. states), selected as in \code{dplyr::select()}, such as
+\code{state}, \code{"state"} or \code{all_of(cols)}. Several columns give nested groups,
+outermost first, such as \code{c(state, region)}. See the Groups section.
+Without groups (or with an empty selection), all regions form one group.}
 
 \item{gap}{The width of the gap between groups, as a fraction of the
 hexagon width, from 0 to 1, or a vector with one for each level of nested
@@ -63,15 +62,18 @@ the map.
 }
 \section{Groups}{
 
-\code{group} is evaluated when the layout is used by \code{\link[=hexmap]{hexmap()}}, as a column of
-the map, or else as a variable where the layout was created. It can be a
-column given unquoted (\code{group = state}) or as a string (\code{group = "state"}), or a vector with one value for each region. To use a layout
-with a geometry column, such as inside \code{dplyr::mutate()}, create it where
-the groups can be found, as in
-\code{mutate(hex = hexmap(geometry, layout_shape(state)))}.
+\code{group} selects columns of the map, in the same way as
+\code{dplyr::select()} (see \link[tidyselect:language]{tidyselect::language}): a column given unquoted
+(\code{group = state}) or as a string (\code{group = "state"}), several columns
+(\code{group = c(state, region)}), or a character vector of column names in a
+variable (\code{group = all_of(cols)}). The columns are selected when the layout
+is used by \code{\link[=hexmap]{hexmap()}}, so one layout can be used with several maps. An
+empty selection, like the default, means no groups. Groups are columns of
+the map, so a layout with groups needs an sf object rather than a geometry
+column.
 
-Nested groups are separated by \code{/}, outermost first, such as \code{state / region} for regions within states (or given as a character vector of
-column names, such as \code{c("state", "region")}). Inner groups are nested in
+Selecting several columns gives nested groups, outermost first, such as
+\code{c(state, region)} for regions within states. Inner groups are nested in
 their outer groups, so a region named "North" in two states is two groups.
 The hexagons of each group are contiguous at every level, and each inner
 group is kept within the hexagons of its outer group. \code{\link[=layout_slice]{layout_slice()}}

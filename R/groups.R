@@ -1,60 +1,41 @@
-# Groups are given to layouts as an unevaluated expression (e.g.
-# `layout_shape(state / region)`), which is captured when the layout is
-# created and evaluated when it runs, against the attribute data of the map
-# and then the environment the layout was created in. `/` separates nested
-# levels, outermost first.
+# Groups are given to layouts as a tidyselect selection of columns of the map
+# (e.g. `layout_shape(c(state, region))`), which is captured when the layout
+# is created and resolved against the attribute data of the map when it runs,
+# so that one layout can be used with several maps. The selected columns are
+# the levels of nested groups, outermost first.
 
-# Captures the group expression of a layout. Returns a function of the
-# regions (see hexmap()) that evaluates the levels of groups, as a data frame
-# with one column per level (outermost first), or NULL without groups.
-capture_group <- function(expr, env) {
-  force(env)
-  if (is.null(expr)) return(function(regions) NULL)
-  levels <- split_levels(expr)
-  function(regions) eval_levels(levels, regions$data, env, length(regions$geometry))
+# Captures the group selection of a layout (a quosure, from rlang::enquo()).
+# Returns a function of the regions (see hexmap()) that selects the levels of
+# groups, as a data frame with one column per level (outermost first), or
+# NULL without groups.
+capture_group <- function(group) {
+  function(regions) select_groups(group, regions$data)
 }
 
-# Splits an expression into its levels at each `/`
-split_levels <- function(expr) {
-  if (is.call(expr) && identical(expr[[1]], as.name("/")) && length(expr) == 3) {
-    return(c(split_levels(expr[[2]]), split_levels(expr[[3]])))
+#' @importFrom rlang quo_is_null
+#' @importFrom tidyselect eval_select
+select_groups <- function(group, data) {
+  if (quo_is_null(group)) return(NULL)
+  if (is.null(data)) {
+    # A geometry column has no columns, so only an empty selection works
+    empty <- tryCatch(!length(eval_select(group, data.frame())),
+                      error = function(e) FALSE)
+    if (empty) return(NULL)
+    stop("Groups are columns of the map, so a layout with groups needs an sf ",
+         "object, not a geometry column.", call. = FALSE)
   }
-  list(expr)
+  # Renaming would leave groups without the names of their columns
+  position <- eval_select(group, data, allow_rename = FALSE, error_call = NULL)
+  if (!length(position)) return(NULL)
+  groups <- as.data.frame(data)[position]
+  rownames(groups) <- NULL
+  for (k in seq_along(groups)) check_level(groups[[k]], names(groups)[k])
+  groups
 }
 
-# Evaluates each level as a column of data or a variable of env. A string
-# naming a column gives that column, and a character vector of column names
-# (as a single level) gives one level for each.
-eval_levels <- function(levels, data, env, n) {
-  values <- list()
-  for (expr in levels) {
-    label <- paste(deparse(expr), collapse = " ")
-    value <- tryCatch(eval(expr, data, env), error = function(e) {
-      stop("Could not find the groups `", label, "`, which must be columns of ",
-           "the map or variables: ", conditionMessage(e), call. = FALSE)
-    })
-    if (is.character(value) && length(value) != n && length(value) >= 1 &&
-        all(value %in% names(data))) {
-      if (length(levels) > 1 && length(value) > 1) {
-        stop("Give several levels of groups either separated by `/` or as a ",
-             "character vector of column names, not both.", call. = FALSE)
-      }
-      values[value] <- data[value]
-    } else {
-      values[[label]] <- value
-    }
-  }
-  # Groups that evaluate to NULL (e.g. a variable `group <- NULL`) are no
-  # groups, so that code can choose whether to group
-  if (length(levels) == 1 && !length(values)) return(NULL)
-  for (k in seq_along(values)) check_level(values[[k]], names(values)[k], n)
-  as.data.frame(values, optional = TRUE, stringsAsFactors = FALSE)
-}
-
-check_level <- function(value, label, n) {
-  if (!is.atomic(value) || length(value) != n) {
-    stop("The groups `", label, "` must have one value for each region, such ",
-         "as a column of the map given unquoted (e.g. `layout_shape(state)`).",
+check_level <- function(value, label) {
+  if (!is.atomic(value)) {
+    stop("The groups `", label, "` must be a column of values, not a list.",
          call. = FALSE)
   }
   if (anyNA(value)) {

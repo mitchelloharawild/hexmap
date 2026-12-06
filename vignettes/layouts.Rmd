@@ -154,7 +154,7 @@ Across the whole map, the shape and diffusion layouts move regions by about the 
 
 ## Nested groups
 
-Groups can be nested, outermost first and separated by `/`, to keep regions together within each group. Here, each state's divisions are split into those within 60 km of its capital city and the rest of the state:
+Selecting several columns as groups nests them, outermost first, to keep regions together within each group. Here, each state's divisions are split into those within 60 km of its capital city and the rest of the state:
 
 ```{r nested-data}
 capitals <- data.frame(
@@ -172,8 +172,8 @@ election$area <- ifelse(as.numeric(to_capital) < 60e3, "Capital city", "Rest of 
 Every layout keeps the hexagons of each inner group together, within the hexagons of its outer group. `layout_slice()` cuts apart the groups at every level, so all of its borders are straight. The other layouts lay out the states as before, then split each state's hexagons between its inner groups, by where their divisions were placed. `gap` can give a gap for each level, here a wide gap between states and a narrow gap within them:
 
 ```{r nested, fig.width = 7, fig.height = 3.5, out.width = "100%"}
-nested <- hexmap(election, layout_shape(state / area, gap = c(0.25, 0.05)))
-nested_slice <- hexmap(election, layout_slice(state / area, gap = c(0.25, 0.05)))
+nested <- hexmap(election, layout_shape(c(state, area), gap = c(0.25, 0.05)))
+nested_slice <- hexmap(election, layout_slice(c(state, area), gap = c(0.25, 0.05)))
 ```
 
 ```{r nested-plot, echo = FALSE, fig.width = 7, fig.height = 3.5, out.width = "100%"}
@@ -182,8 +182,8 @@ area_map <- function(map, title) {
     aes(alpha = area) +
     scale_alpha_manual(values = c("Capital city" = 1, "Rest of state" = 0.55), name = NULL)
 }
-area_map(nested, "layout_shape(state / area)") +
-  area_map(nested_slice, "layout_slice(state / area)") +
+area_map(nested, "layout_shape(c(state, area))") +
+  area_map(nested_slice, "layout_slice(c(state, area))") +
   plot_layout(guides = "collect")
 ```
 
