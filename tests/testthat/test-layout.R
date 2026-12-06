@@ -2,7 +2,7 @@ election <- sf::st_transform(aus_election_2025, 3577)
 
 test_that("layout functions passed without calling them are detected", {
   expect_error(layout_repair(layout_compact), "Did you mean `layout_compact\\(\\)`")
-  expect_error(check_layout(layout_hierarchy), "Did you mean `layout_hierarchy\\(\\)`")
+  expect_error(check_layout(layout_shape), "Did you mean `layout_shape\\(\\)`")
   expect_error(check_layout(hexmap::layout_slice), "Did you mean `layout_slice\\(\\)`")
   layout <- layout_diffusion
   expect_error(check_layout(layout), "`layout` must be a layout function")
@@ -12,7 +12,7 @@ test_that("layout functions passed without calling them are detected", {
 })
 
 test_that("layout functions and custom layouts pass check_layout()", {
-  for (layout in list(layout_hierarchy(), layout_diffusion(), layout_compact(),
+  for (layout in list(layout_shape(), layout_diffusion(), layout_compact(),
                       layout_slice(), layout_repair(layout_compact()))) {
     expect_silent(check_layout(layout))
   }
@@ -24,19 +24,19 @@ test_that("layout functions and custom layouts pass check_layout()", {
 test_that("layout arguments use the shared names", {
   expect_named(formals(layout_diffusion),
                c("group", "gap", "cartogram", "resolution", "proximity"))
-  expect_named(formals(layout_hierarchy),
+  expect_named(formals(layout_shape),
                c("group", "gap", "shape", "resolution", "iterations"))
   expect_named(formals(layout_repair), c("layout", "iterations", "border"))
   expect_named(formals(layout_compact), c("group", "gap", "anchor"))
   expect_named(formals(layout_slice), c("group", "gap", "tree", "anchor"))
   expect_error(layout_diffusion(alpha = 0.5), "unused argument")
-  expect_error(layout_hierarchy(blend = 0.5), "unused argument")
+  expect_error(layout_shape(blend = 0.5), "unused argument")
 })
 
 test_that("layout arguments are validated when the layout is created", {
   expect_error(layout_diffusion(cartogram = -0.1), "`cartogram` must be a number between 0 and 1")
-  expect_error(layout_hierarchy(shape = 1.5), "`shape` must be a number between 0 and 1")
-  expect_error(layout_hierarchy(resolution = 8), "`resolution`")
+  expect_error(layout_shape(shape = 1.5), "`shape` must be a number between 0 and 1")
+  expect_error(layout_shape(resolution = 8), "`resolution`")
   expect_error(layout_repair(layout_compact(), iterations = -1), "`iterations`")
   expect_error(layout_compact(anchor = c(x = 1, y = 2)), "`anchor` must be a data frame")
   expect_error(layout_slice(anchor = data.frame(group = "ACT", x = "a", y = 1)),

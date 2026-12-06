@@ -1,5 +1,5 @@
 # Groups are given to layouts as an unevaluated expression (e.g.
-# `layout_hierarchy(state / region)`), which is captured when the layout is
+# `layout_shape(state / region)`), which is captured when the layout is
 # created and evaluated when it runs, against the attribute data of the map
 # and then the environment the layout was created in. `/` separates nested
 # levels, outermost first.
@@ -54,7 +54,7 @@ eval_levels <- function(levels, data, env, n) {
 check_level <- function(value, label, n) {
   if (!is.atomic(value) || length(value) != n) {
     stop("The groups `", label, "` must have one value for each region, such ",
-         "as a column of the map given unquoted (e.g. `layout_hierarchy(state)`).",
+         "as a column of the map given unquoted (e.g. `layout_shape(state)`).",
          call. = FALSE)
   }
   if (anyNA(value)) {

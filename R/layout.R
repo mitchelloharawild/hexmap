@@ -2,7 +2,7 @@
 #'
 #' These functions create a layout for the `layout` argument of [hexmap()],
 #' which arranges the hexagons, and the hexagons of each group of regions
-#' (e.g. state), given by `group` as in `layout_hierarchy(state)`. Groups
+#' (e.g. state), given by `group` as in `layout_shape(state)`. Groups
 #' usually need a very different area of hexagons than they cover on
 #' the map (e.g. densely populated states have many small regions), so the
 #' map has to be distorted, and each layout distorts it differently. See
@@ -15,7 +15,7 @@
 #' the hexagon that minimises the total squared displacement of all regions,
 #' so no two regions swap their relative position.
 #'
-#' * `layout_hierarchy()` (the default) lays out the groups first, then the
+#' * `layout_shape()` (the default) lays out the groups first, then the
 #'   regions within each group. The groups are warped by a diffusion cartogram,
 #'   blended towards a scaled copy of each group's own shape (by `shape`), so
 #'   that groups keep their shapes while still touching their neighbours, at
@@ -64,7 +64,7 @@
 #' "state"`), or a vector with one value for each region. To use a layout
 #' with a geometry column, such as inside `dplyr::mutate()`, create it where
 #' the groups can be found, as in
-#' `mutate(hex = hexmap(geometry, layout_hierarchy(state)))`.
+#' `mutate(hex = hexmap(geometry, layout_shape(state)))`.
 #'
 #' Nested groups are separated by `/`, outermost first, such as `state /
 #' region` for regions within states (or given as a character vector of
@@ -75,7 +75,7 @@
 #' cuts apart the groups at every level, so all borders are straight. The
 #' other layouts lay out the outermost groups, then split the hexagons of
 #' each group between its inner groups by where their regions were placed
-#' (and `layout_hierarchy()` then adjusts the borders between inner groups,
+#' (and `layout_shape()` then adjusts the borders between inner groups,
 #' as for outer groups). `gap` can give a gap for each level, such as `gap =
 #' c(0.2, 0.05)`, and a border between outer groups takes the largest gap of
 #' any level it separates.
@@ -88,13 +88,13 @@
 #'   the layout it repairs) is the groups of regions to keep together.
 #' * `gap` (every layout except `layout_repair()`) is the width of the gap
 #'   between groups.
-#' * `resolution` (`layout_hierarchy()`, `layout_diffusion()`) is the size of
+#' * `resolution` (`layout_shape()`, `layout_diffusion()`) is the size of
 #'   the grid used to find the diffusion cartogram.
-#' * `iterations` (`layout_hierarchy()`, `layout_repair()`) is the number of
+#' * `iterations` (`layout_shape()`, `layout_repair()`) is the number of
 #'   hexagon swaps tried per region when adjusting the borders between groups.
-#'   `layout_hierarchy()` already adjusts the borders of its groups, so
-#'   `layout_repair(layout_hierarchy())` only adds more swaps: increase the
-#'   `iterations` of `layout_hierarchy()` instead.
+#'   `layout_shape()` already adjusts the borders of its groups, so
+#'   `layout_repair(layout_shape())` only adds more swaps: increase the
+#'   `iterations` of `layout_shape()` instead.
 #' * `anchor` (`layout_compact()`, `layout_slice()`) moves where groups are
 #'   placed relative to each other.
 #'
@@ -148,7 +148,7 @@
 #'   outline). Each group's area is warped to
 #'   `area^(1 - cartogram) * size^cartogram`, where `size` is its area in
 #'   proportion to its number of regions.
-#' @param resolution For `layout_hierarchy()` and `layout_diffusion()`, the
+#' @param resolution For `layout_shape()` and `layout_diffusion()`, the
 #'   width of the grid used to find the diffusion cartogram, in cells (at
 #'   least 16). Larger grids are more accurate for small groups but slower.
 #' @param proximity For `layout_diffusion()`, how much to keep each group's
@@ -159,13 +159,13 @@
 #'   group's nearest region, so that a group gives up the hexagons far from
 #'   its regions (e.g. outback rather than near its cities). With 0, only the
 #'   shapes are used.
-#' @param shape For `layout_hierarchy()`, how far to restore each group's own
+#' @param shape For `layout_shape()`, how far to restore each group's own
 #'   shape after warping the map into a cartogram, from 0 (the cartogram) to 1
 #'   (a scaled copy of each group's shape). Larger values keep groups more
 #'   recognisable, but values above about 0.5 can fold the map.
 #' @param layout For `layout_repair()`, the layout to repair, such as
 #'   `layout_compact()`.
-#' @param iterations For `layout_hierarchy()` and `layout_repair()`, the
+#' @param iterations For `layout_shape()` and `layout_repair()`, the
 #'   number of swaps of hexagons between groups to try, per region and for
 #'   each level of groups, when adjusting the borders between groups (from 0
 #'   upwards). More iterations are slower, but more likely to make every
@@ -226,7 +226,7 @@
 #' \donttest{
 #' # The other layouts take a few seconds each
 #' # Each state keeps its shape, at the expense of the outline of Australia
-#' election_hex <- hexmap(election, layout_hierarchy(state))
+#' election_hex <- hexmap(election, layout_shape(state))
 #' # Keep more of the outline of Australia
 #' election_hex <- hexmap(election, layout_diffusion(state, cartogram = 0.5))
 #' # Compact blocks that touch as the states do
@@ -289,7 +289,7 @@ layout_slice <- function(group = NULL, gap = 0.1, tree = NULL, anchor = NULL) {
 
 #' @rdname layouts
 #' @export
-layout_hierarchy <- function(group = NULL, gap = 0.1, shape = 0.4,
+layout_shape <- function(group = NULL, gap = 0.1, shape = 0.4,
                              resolution = 256, iterations = 30) {
   get_groups <- capture_group(substitute(group), parent.frame())
   check_gap(gap)
@@ -300,7 +300,7 @@ layout_hierarchy <- function(group = NULL, gap = 0.1, shape = 0.4,
   function(regions) {
     groups <- get_groups(regions)
     n <- length(regions$geometry)
-    tile <- hierarchy_tiles(regions$geometry, outer_group(groups, n), regions$land,
+    tile <- shape_tiles(regions$geometry, outer_group(groups, n), regions$land,
                             regions$cellsize, shape, resolution,
                             iterations = round(iterations * n))
     nest_result(tile_result(tile), groups, gap, regions, iterations = iterations)
@@ -402,9 +402,9 @@ check_layout <- function(layout) {
   arg <- deparse(substitute(layout))
   if (!is.function(layout)) {
     stop("`", arg, "` must be a layout function, such as ",
-         "`layout_hierarchy()`.", call. = FALSE)
+         "`layout_shape()`.", call. = FALSE)
   }
-  factories <- c("layout_hierarchy", "layout_diffusion", "layout_compact",
+  factories <- c("layout_shape", "layout_diffusion", "layout_compact",
                  "layout_slice", "layout_repair")
   factory <- factories[vapply(factories, function(f) {
     identical(layout, get(f, envir = asNamespace("hexmap")))

@@ -12,9 +12,9 @@
 #'
 #' The hexagons are arranged by `layout`, which also sets the groups of
 #' regions (e.g. states) to keep together, such as
-#' `layout_hierarchy(state)`. The hexagons of each group are kept contiguous,
+#' `layout_shape(state)`. The hexagons of each group are kept contiguous,
 #' and a gap is cut along the borders between groups, so that each group is
-#' visually distinct. Groups can be nested, such as `layout_hierarchy(state /
+#' visually distinct. Groups can be nested, such as `layout_shape(state /
 #' region)`, to keep regions together within each state. Groups usually need
 #' a very different area of hexagons than they cover on the map, so the map
 #' is distorted to fit them, and each layout distorts it differently. Without
@@ -35,10 +35,10 @@
 #' @param object An sf object, or a geometry column (sfc), of regions in a
 #'   projected or longitude/latitude coordinate reference system.
 #' @param layout How the hexagons, and the groups of regions, are arranged,
-#'   as a layout function such as [layout_hierarchy()] (the default),
+#'   as a layout function such as [layout_shape()] (the default),
 #'   [layout_diffusion()], [layout_compact()] or [layout_slice()], optionally
 #'   wrapped in [layout_repair()] to fix which groups touch. The groups are
-#'   given to the layout, as in `layout_hierarchy(state)`.
+#'   given to the layout, as in `layout_shape(state)`.
 #' @param island_gap The distance, in hexagon widths, beyond which landmasses
 #'   are tiled as separate islands. Use `Inf` to tile all land together.
 #' @param crs The projected coordinate reference system to make the hexagons
@@ -47,7 +47,7 @@
 #'   for longitude/latitude input, to a Lambert azimuthal equal-area CRS
 #'   centred on the data (`"+proj=laea +lat_0=... +lon_0=..."`).
 #' @param ... Not used. The groups of regions, and the gap between them, are
-#'   now arguments of the layout, such as `layout_hierarchy(state, gap = 0.1)`.
+#'   now arguments of the layout, such as `layout_shape(state, gap = 0.1)`.
 #'
 #' @return
 #' For an sf object, `object` with its geometry replaced by hexagons, keeping
@@ -71,7 +71,7 @@
 #'
 #' \donttest{
 #' # Keep the divisions of each state together (takes a few seconds)
-#' election_hex <- hexmap(election, layout_hierarchy(state))
+#' election_hex <- hexmap(election, layout_shape(state))
 #' }
 #'
 #' @examplesIf requireNamespace("ggplot2", quietly = TRUE)
@@ -82,7 +82,7 @@
 #' \donttest{
 #' # Hexagons made for a globe centred on Australia
 #' globe <- "+proj=ortho +lat_0=-25 +lon_0=134"
-#' ggplot(hexmap(election, layout_hierarchy(state), crs = globe)) +
+#' ggplot(hexmap(election, layout_shape(state), crs = globe)) +
 #'   geom_sf(aes(fill = state)) +
 #'   coord_sf(crs = globe)
 #' }
@@ -90,12 +90,12 @@
 #' @examplesIf requireNamespace("dplyr", quietly = TRUE)
 #' \donttest{
 #' # Add the hexagons as a second geometry column, alongside the regions
-#' election <- dplyr::mutate(election, hex = hexmap(geometry, layout_hierarchy(state)))
+#' election <- dplyr::mutate(election, hex = hexmap(geometry, layout_shape(state)))
 #' }
 #'
 #' @importFrom sf st_area st_geometry st_point_on_surface
 #' @export
-hexmap <- function(object, layout = layout_hierarchy(), island_gap = 0.5,
+hexmap <- function(object, layout = layout_shape(), island_gap = 0.5,
                    crs = NULL, ...) {
   check_object(object)
   check_dots(...)
@@ -129,7 +129,7 @@ check_dots <- function(...) {
   args <- names(substitute(list(...)))[-1]
   if (any(c("group", "group_gap") %in% args)) {
     stop("The groups (and the gap between them) are now given to the layout, ",
-         "such as `layout = layout_hierarchy(state, gap = 0.1)`.", call. = FALSE)
+         "such as `layout = layout_shape(state, gap = 0.1)`.", call. = FALSE)
   }
   stop("Unknown arguments to `hexmap()`",
        if (length(args)) paste0(": ", paste0("`", args[nzchar(args)], "`", collapse = ", ")),

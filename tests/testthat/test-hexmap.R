@@ -10,7 +10,7 @@ group_pieces <- function(hex, group) {
 }
 
 test_that("every layout gives each region a distinct hexagon without groups", {
-  layouts <- list(layout_hierarchy(), layout_diffusion(), layout_compact(),
+  layouts <- list(layout_shape(), layout_diffusion(), layout_compact(),
                   layout_slice(), layout_repair(layout_compact()))
   for (layout in layouts) {
     hex <- hexmap(sf::st_geometry(ced), layout = layout)
@@ -68,7 +68,7 @@ centre_of <- function(x) {
 
 # Each layout, given the name of the column of groups and the gap
 layouts <- list(
-  function(g, gap = 0.1) layout_hierarchy(g, gap = gap),
+  function(g, gap = 0.1) layout_shape(g, gap = gap),
   function(g, gap = 0.1) layout_repair(layout_diffusion(g, gap = gap)),
   function(g, gap = 0.1) layout_diffusion(g, gap = gap, cartogram = 0),
   function(g, gap = 0.1) layout_diffusion(g, gap = gap, cartogram = 1),
@@ -104,8 +104,8 @@ test_that("layout_repair() fixes the borders of other layouts", {
   expect_setequal(sf::st_geometry(hex), sf::st_geometry(compact))
 })
 
-test_that("the default hierarchy layout keeps borders, and the ACT inside NSW", {
-  hex <- hexmap(ced, layout_hierarchy(state, gap = 0))
+test_that("the default shape layout keeps borders, and the ACT inside NSW", {
+  hex <- hexmap(ced, layout_shape(state, gap = 0))
   expect_equal(touching(hex), borders)
   # Every hexagon of the ACT is surrounded by hexagons
   size <- sqrt(2 * max(as.numeric(sf::st_area(hex))) / sqrt(3))
@@ -234,14 +234,14 @@ test_that("tree sets the cuts of the slice layout", {
 
 test_that("hexmap() separates groups with a gap", {
   gap <- 0.1
-  hex <- hexmap(ced, layout_hierarchy(state, gap = gap))
+  hex <- hexmap(ced, layout_shape(state, gap = gap))
   states <- split(sf::st_geometry(hex), hex$state)
   between <- sf::st_distance(sf::st_union(states$ACT), sf::st_union(states$NSW))
   size <- sqrt(2 * max(as.numeric(sf::st_area(hex))) / sqrt(3))
   expect_equal(as.numeric(between), gap * size, tolerance = 1e-6)
 
   # Hexagons only shrink along group borders
-  ungrouped <- hexmap(ced, layout_hierarchy(state, gap = 0))
+  ungrouped <- hexmap(ced, layout_shape(state, gap = 0))
   area <- as.numeric(sf::st_area(hex)) / as.numeric(sf::st_area(ungrouped))
   expect_true(all(area <= 1 + 1e-9))
   expect_true(any(area == 1))
@@ -268,7 +268,7 @@ test_that("inputs are validated", {
   expect_error(slice(list("WA", "NT")), "missing groups")
   expect_error(slice(list(unique(ced$state), "WA")), "more than once: WA")
   expect_error(layout_diffusion(cartogram = 2), "between 0 and 1")
-  expect_error(layout_hierarchy(shape = 2), "between 0 and 1")
+  expect_error(layout_shape(shape = 2), "between 0 and 1")
   expect_error(layout_repair(layout_compact(), border = -1), "`border`")
   expect_error(layout_diffusion(proximity = -1), "`proximity`")
   expect_error(layout_repair("compact"), "`layout` must be a layout function")
@@ -399,7 +399,7 @@ test_that("nested groups are contiguous at every level, within their outer group
     expect_true(all(group_pieces(nested, paste(nested$state, nested$half)) == 1))
   }
   # Layouts that place the outer groups first keep their hexagons
-  for (layout in list(layout_hierarchy, layout_diffusion, layout_compact)) {
+  for (layout in list(layout_shape, layout_diffusion, layout_compact)) {
     outer <- hexmap(ced, layout(state, gap = 0))
     nested <- hexmap(ced, layout(state / half, gap = 0))
     for (s in unique(ced$state)) {

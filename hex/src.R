@@ -51,7 +51,7 @@ hexagon <- function(r = R) {
 # ---- The map: hexmap of the 2025 federal electorates ------------------------
 
 elec <- st_transform(aus_election2025, 3577)
-hx_map <- hexmap(elec, group = state, group_layout = layout_hierarchy())
+hx_map <- hexmap(elec, group = state, group_layout = layout_shape())
 
 # Mitred buffers keep the coastline hexagonal
 coastline <- function(d) {

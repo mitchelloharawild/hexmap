@@ -4,17 +4,17 @@
 \alias{hexmap}
 \title{Convert a map into a hexagon tile map}
 \usage{
-hexmap(object, layout = layout_hierarchy(), island_gap = 0.5, crs = NULL, ...)
+hexmap(object, layout = layout_shape(), island_gap = 0.5, crs = NULL, ...)
 }
 \arguments{
 \item{object}{An sf object, or a geometry column (sfc), of regions in a
 projected or longitude/latitude coordinate reference system.}
 
 \item{layout}{How the hexagons, and the groups of regions, are arranged,
-as a layout function such as \code{\link[=layout_hierarchy]{layout_hierarchy()}} (the default),
+as a layout function such as \code{\link[=layout_shape]{layout_shape()}} (the default),
 \code{\link[=layout_diffusion]{layout_diffusion()}}, \code{\link[=layout_compact]{layout_compact()}} or \code{\link[=layout_slice]{layout_slice()}}, optionally
 wrapped in \code{\link[=layout_repair]{layout_repair()}} to fix which groups touch. The groups are
-given to the layout, as in \code{layout_hierarchy(state)}.}
+given to the layout, as in \code{layout_shape(state)}.}
 
 \item{island_gap}{The distance, in hexagon widths, beyond which landmasses
 are tiled as separate islands. Use \code{Inf} to tile all land together.}
@@ -26,7 +26,7 @@ for longitude/latitude input, to a Lambert azimuthal equal-area CRS
 centred on the data (\code{"+proj=laea +lat_0=... +lon_0=..."}).}
 
 \item{...}{Not used. The groups of regions, and the gap between them, are
-now arguments of the layout, such as \code{layout_hierarchy(state, gap = 0.1)}.}
+now arguments of the layout, such as \code{layout_shape(state, gap = 0.1)}.}
 }
 \value{
 For an sf object, \code{object} with its geometry replaced by hexagons, keeping
@@ -50,9 +50,9 @@ Tasmania remain distinct from the mainland.
 
 The hexagons are arranged by \code{layout}, which also sets the groups of
 regions (e.g. states) to keep together, such as
-\code{layout_hierarchy(state)}. The hexagons of each group are kept contiguous,
+\code{layout_shape(state)}. The hexagons of each group are kept contiguous,
 and a gap is cut along the borders between groups, so that each group is
-visually distinct. Groups can be nested, such as \code{layout_hierarchy(state / region)}, to keep regions together within each state. Groups usually need
+visually distinct. Groups can be nested, such as \code{layout_shape(state / region)}, to keep regions together within each state. Groups usually need
 a very different area of hexagons than they cover on the map, so the map
 is distorted to fit them, and each layout distorts it differently. Without
 groups, all regions form a single group, so the layout only sets the shape
@@ -81,7 +81,7 @@ head(election_hex)
 
 \donttest{
 # Keep the divisions of each state together (takes a few seconds)
-election_hex <- hexmap(election, layout_hierarchy(state))
+election_hex <- hexmap(election, layout_shape(state))
 }
 
 \dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
@@ -92,7 +92,7 @@ ggplot(election_hex) +
 \donttest{
 # Hexagons made for a globe centred on Australia
 globe <- "+proj=ortho +lat_0=-25 +lon_0=134"
-ggplot(hexmap(election, layout_hierarchy(state), crs = globe)) +
+ggplot(hexmap(election, layout_shape(state), crs = globe)) +
   geom_sf(aes(fill = state)) +
   coord_sf(crs = globe)
 }
@@ -100,7 +100,7 @@ ggplot(hexmap(election, layout_hierarchy(state), crs = globe)) +
 \dontshow{if (requireNamespace("dplyr", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 \donttest{
 # Add the hexagons as a second geometry column, alongside the regions
-election <- dplyr::mutate(election, hex = hexmap(geometry, layout_hierarchy(state)))
+election <- dplyr::mutate(election, hex = hexmap(geometry, layout_shape(state)))
 }
 \dontshow{\}) # examplesIf}
 }

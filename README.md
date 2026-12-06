@@ -66,14 +66,14 @@ Give the layout a group, such as a state, to keep the hexagons of each
 group together and touching the same neighbouring groups as on the map:
 
 ``` r
-hex <- hexmap(aus_election_2025, layout_hierarchy(state))
+hex <- hexmap(aus_election_2025, layout_shape(state))
 plot(hex["state"])
 ```
 
 <img src="man/figures/README-usage-group-1.png" alt="" width="70%" />
 
 Choose another layout to change how the groups are arranged. Groups can
-also be nested, such as `layout_hierarchy(state / region)`, to keep
+also be nested, such as `layout_shape(state / region)`, to keep
 regions together within each state. See
 [`vignette("layouts")`](https://pkg.mitchelloharawild.com/hexmap/articles/layouts.html)
 for how the layouts compare.
@@ -91,7 +91,7 @@ with `crs`. See
 [`vignette("projections")`](https://pkg.mitchelloharawild.com/hexmap/articles/projections.html).
 
 ``` r
-hex <- hexmap(aus_election_2025, layout_hierarchy(state), crs = 3577)
+hex <- hexmap(aus_election_2025, layout_shape(state), crs = 3577)
 plot(hex["state"])
 ```
 
@@ -102,7 +102,7 @@ hexagons, so you can keep both:
 
 ``` r
 aus_election_2025 |>
-  dplyr::mutate(hex = hexmap(geometry, layout_hierarchy(state)))
+  dplyr::mutate(hex = hexmap(geometry, layout_shape(state)))
 #> Simple feature collection with 150 features and 3 fields
 #> Active geometry column: geometry
 #> Geometry type: MULTIPOLYGON
@@ -173,7 +173,7 @@ grid <- calculate_grid(election, grid_type = "hexagonal", seed = 1)
 election_geogrid <- assign_polygons(election, grid)
 
 # hexmap
-election_hexmap <- hexmap(election, layout_hierarchy(state))
+election_hexmap <- hexmap(election, layout_shape(state))
 ```
 
 <img src="man/figures/README-comparison-1.png" alt="" width="100%" />

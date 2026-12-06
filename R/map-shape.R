@@ -18,7 +18,7 @@
 #' @importFrom sf st_area st_as_sfc st_bbox st_boundary st_buffer st_centroid
 #' @importFrom sf st_coordinates st_crs st_crs<- st_intersection st_is_within_distance
 #' @importFrom sf st_length st_make_grid st_make_valid st_point_on_surface st_union
-hierarchy_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
+shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
                             resolution = 256, iterations = 30 * length(geometry),
                             weight = c(copy = 0.6, coast = 8)) {
   n_region <- length(geometry)

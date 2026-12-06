@@ -5,7 +5,7 @@
 \alias{layout_diffusion}
 \alias{layout_compact}
 \alias{layout_slice}
-\alias{layout_hierarchy}
+\alias{layout_shape}
 \alias{layout_repair}
 \title{Layouts of hexagons}
 \usage{
@@ -21,7 +21,7 @@ layout_compact(group = NULL, gap = 0.1, anchor = NULL)
 
 layout_slice(group = NULL, gap = 0.1, tree = NULL, anchor = NULL)
 
-layout_hierarchy(
+layout_shape(
   group = NULL,
   gap = 0.1,
   shape = 0.4,
@@ -51,7 +51,7 @@ outline). Each group's area is warped to
 \code{area^(1 - cartogram) * size^cartogram}, where \code{size} is its area in
 proportion to its number of regions.}
 
-\item{resolution}{For \code{layout_hierarchy()} and \code{layout_diffusion()}, the
+\item{resolution}{For \code{layout_shape()} and \code{layout_diffusion()}, the
 width of the grid used to find the diffusion cartogram, in cells (at
 least 16). Larger grids are more accurate for small groups but slower.}
 
@@ -82,12 +82,12 @@ separates WA from the other states, then NT and SA from the eastern
 states. Every group must appear exactly once. Each group is then cut
 into its inner groups automatically.}
 
-\item{shape}{For \code{layout_hierarchy()}, how far to restore each group's own
+\item{shape}{For \code{layout_shape()}, how far to restore each group's own
 shape after warping the map into a cartogram, from 0 (the cartogram) to 1
 (a scaled copy of each group's shape). Larger values keep groups more
 recognisable, but values above about 0.5 can fold the map.}
 
-\item{iterations}{For \code{layout_hierarchy()} and \code{layout_repair()}, the
+\item{iterations}{For \code{layout_shape()} and \code{layout_repair()}, the
 number of swaps of hexagons between groups to try, per region and for
 each level of groups, when adjusting the borders between groups (from 0
 upwards). More iterations are slower, but more likely to make every
@@ -112,7 +112,7 @@ A layout function, for the \code{layout} argument of \code{\link[=hexmap]{hexmap
 \description{
 These functions create a layout for the \code{layout} argument of \code{\link[=hexmap]{hexmap()}},
 which arranges the hexagons, and the hexagons of each group of regions
-(e.g. state), given by \code{group} as in \code{layout_hierarchy(state)}. Groups
+(e.g. state), given by \code{group} as in \code{layout_shape(state)}. Groups
 usually need a very different area of hexagons than they cover on
 the map (e.g. densely populated states have many small regions), so the
 map has to be distorted, and each layout distorts it differently. See
@@ -126,7 +126,7 @@ rectangle of hexagons. \code{layout_diffusion()} then places each region on
 the hexagon that minimises the total squared displacement of all regions,
 so no two regions swap their relative position.
 \itemize{
-\item \code{layout_hierarchy()} (the default) lays out the groups first, then the
+\item \code{layout_shape()} (the default) lays out the groups first, then the
 regions within each group. The groups are warped by a diffusion cartogram,
 blended towards a scaled copy of each group's own shape (by \code{shape}), so
 that groups keep their shapes while still touching their neighbours, at
@@ -176,7 +176,7 @@ the map, or else as a variable where the layout was created. It can be a
 column given unquoted (\code{group = state}) or as a string (\code{group = "state"}), or a vector with one value for each region. To use a layout
 with a geometry column, such as inside \code{dplyr::mutate()}, create it where
 the groups can be found, as in
-\code{mutate(hex = hexmap(geometry, layout_hierarchy(state)))}.
+\code{mutate(hex = hexmap(geometry, layout_shape(state)))}.
 
 Nested groups are separated by \code{/}, outermost first, such as \code{state / region} for regions within states (or given as a character vector of
 column names, such as \code{c("state", "region")}). Inner groups are nested in
@@ -186,7 +186,7 @@ group is kept within the hexagons of its outer group. \code{layout_slice()}
 cuts apart the groups at every level, so all borders are straight. The
 other layouts lay out the outermost groups, then split the hexagons of
 each group between its inner groups by where their regions were placed
-(and \code{layout_hierarchy()} then adjusts the borders between inner groups,
+(and \code{layout_shape()} then adjusts the borders between inner groups,
 as for outer groups). \code{gap} can give a gap for each level, such as \code{gap = c(0.2, 0.05)}, and a border between outer groups takes the largest gap of
 any level it separates.
 }
@@ -200,13 +200,13 @@ takes it:
 the layout it repairs) is the groups of regions to keep together.
 \item \code{gap} (every layout except \code{layout_repair()}) is the width of the gap
 between groups.
-\item \code{resolution} (\code{layout_hierarchy()}, \code{layout_diffusion()}) is the size of
+\item \code{resolution} (\code{layout_shape()}, \code{layout_diffusion()}) is the size of
 the grid used to find the diffusion cartogram.
-\item \code{iterations} (\code{layout_hierarchy()}, \code{layout_repair()}) is the number of
+\item \code{iterations} (\code{layout_shape()}, \code{layout_repair()}) is the number of
 hexagon swaps tried per region when adjusting the borders between groups.
-\code{layout_hierarchy()} already adjusts the borders of its groups, so
-\code{layout_repair(layout_hierarchy())} only adds more swaps: increase the
-\code{iterations} of \code{layout_hierarchy()} instead.
+\code{layout_shape()} already adjusts the borders of its groups, so
+\code{layout_repair(layout_shape())} only adds more swaps: increase the
+\code{iterations} of \code{layout_shape()} instead.
 \item \code{anchor} (\code{layout_compact()}, \code{layout_slice()}) moves where groups are
 placed relative to each other.
 }
@@ -269,7 +269,7 @@ election_hex <- hexmap(election, layout_slice(state / area, gap = c(0.2, 0.05)))
 \donttest{
 # The other layouts take a few seconds each
 # Each state keeps its shape, at the expense of the outline of Australia
-election_hex <- hexmap(election, layout_hierarchy(state))
+election_hex <- hexmap(election, layout_shape(state))
 # Keep more of the outline of Australia
 election_hex <- hexmap(election, layout_diffusion(state, cartogram = 0.5))
 # Compact blocks that touch as the states do
