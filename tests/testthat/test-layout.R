@@ -22,11 +22,12 @@ test_that("layout functions and custom layouts pass check_layout()", {
 })
 
 test_that("layout arguments use the shared names", {
-  repair <- c("iterations", "border")
+  repair <- c("iterations", "contact", "compactness", "position", "border")
   island <- c("island_gap", "island_spacing")
   expect_named(formals(layout_diffusion),
                c("group", "cartogram", "resolution", "proximity", repair, island))
-  expect_named(formals(layout_shape), c("group", "shape", "resolution", repair, island))
+  expect_named(formals(layout_shape),
+               c("group", "shape", "copy", "coast", "resolution", repair, island))
   expect_named(formals(hexmap), c("object", "layout", "gap", "crs"))
   expect_named(formals(layout_compact), c("group", "anchor", repair, island))
   expect_named(formals(layout_slice), c("group", "tree", "anchor", repair, island))
@@ -46,7 +47,12 @@ test_that("layout arguments are validated when the layout is created", {
   for (layout in list(layout_shape, layout_diffusion, layout_compact, layout_slice)) {
     expect_error(layout(iterations = -1), "`iterations` must be a number")
     expect_error(layout(border = -1), "`border` must be a number")
+    expect_error(layout(contact = -1), "`contact` must be a number")
+    expect_error(layout(compactness = "a"), "`compactness` must be a number")
+    expect_error(layout(position = NA), "`position` must be a number")
   }
+  expect_error(layout_shape(copy = 1.5), "`copy` must be a number between 0 and 1")
+  expect_error(layout_shape(coast = -1), "`coast` must be a number")
   expect_error(layout_compact(anchor = c(x = 1, y = 2)), "`anchor` must be an sf object of points")
   expect_error(layout_slice(anchor = data.frame(group = "ACT", x = "a", y = 1)),
                "`x` and `y` must be numbers")

@@ -7,8 +7,13 @@
 layout_shape(
   group = NULL,
   shape = 0.4,
+  copy = 0.6,
+  coast = 8,
   resolution = 256,
   iterations = 30,
+  contact = 20,
+  compactness = 1,
+  position = 0.3,
   border = 0,
   island_gap = 0.5,
   island_spacing = 1
@@ -26,6 +31,26 @@ map into a cartogram, from 0 (the cartogram) to 1 (a scaled copy of each
 group's shape). Larger values keep groups more recognisable, but values
 above about 0.5 can fold the map.}
 
+\item{copy}{How far to split the hexagons between groups by a scaled copy
+of each group's own shape rather than by its warped shape, from 0 (the
+warped shape) to 1 (the scaled copy). Each hexagon goes to the group
+nearest to \code{1 - copy} times its distance to the warped shape plus \code{copy}
+times its distance to the copy, and the hexagons of each landmass are
+grown nearest to the same mix with half the weight on the copies. Larger
+values keep each group's own shape at the expense of how well groups fit
+together. Unlike \code{shape}, which changes the warp of the whole map,
+\code{copy} only changes which hexagons each group takes. It is not the
+\code{proximity} of \code{\link[=layout_diffusion]{layout_diffusion()}}, which keeps hexagons near each
+group's regions.}
+
+\item{coast}{How much to keep groups with little coast on the map (under
+15\% of their boundary, such as the ACT) off the edge of the hexagons, from
+0 upwards. A hexagon \code{d} hexagon widths outside a group's shapes costs
+that group \code{d + d^2}, and each hexagon on the edge costs such a group
+\code{coast} more, so the default of 8 is as bad as being about 2.4 widths
+outside its shapes. With 0, these groups can take hexagons on the edge
+as any other group.}
+
 \item{resolution}{The width of the grid used to find the diffusion
 cartogram, in cells (at least 16). Larger grids are more accurate for
 small groups but slower.}
@@ -35,6 +60,27 @@ per region and for each level of groups, when repairing the borders
 between groups (from 0 upwards). More iterations are slower, but more
 likely to make every group touch as on the map. With 0, the borders aren't
 repaired. See the Border repair section.}
+
+\item{contact}{How much to keep the contacts between groups as on the map
+when repairing borders, from 0 upwards: the weight on each pair of groups
+that touch but don't share a border on the map (plus a half for each
+hexagon edge between them), and on the distance, in hexagon widths,
+between groups that share a border but don't touch. Larger values make
+more groups touch as on the map, at the expense of ragged borders. With 0,
+repair only smooths the borders.}
+
+\item{compactness}{How much to keep groups compact when repairing borders,
+from 0 upwards: the weight on the number of hexagon edges between groups.
+Larger values give shorter, smoother borders, at the expense of contacts
+between groups. In \code{\link[=layout_shape]{layout_shape()}}, it only applies to inner groups, as
+the outermost groups are kept near their own shapes instead.}
+
+\item{position}{How much to keep groups where the layout placed them when
+repairing borders, from 0 upwards: the weight on the number of hexagons
+of each group times the squared distance, in hexagon widths, that the
+centre of its hexagons moves. Larger values move groups less, at the
+expense of contacts between groups. In \code{\link[=layout_shape]{layout_shape()}}, it only applies
+to inner groups.}
 
 \item{border}{How much to keep each region's distances to borders (the
 coast and each other group) when placing it, relative to keeping its
@@ -63,13 +109,15 @@ group keeps its own shape. The groups are warped by a diffusion cartogram
 (Gastner & Newman, 2004), blended towards a scaled copy of each group's own
 shape (by \code{shape}), so that groups keep their shapes while still touching
 their neighbours, at the expense of the outline of the whole map. The
-hexagons are split between groups nearest to these shapes, keeping groups
-with little coast (such as the ACT) off the edge of the hexagons, and the
-borders between groups are repaired so that groups touch as they do on the
-map (see the Border repair section). Regions are then placed within each
-group by
-matching the spread of the group on the map to the spread of its hexagons,
-so each group's regions keep their positions within it.
+hexagons are split between groups nearest to these shapes and to scaled
+copies of the groups (by \code{copy}), keeping groups with little coast (such as
+the ACT) off the edge of the hexagons (by \code{coast}), and the borders between
+groups are repaired so that groups touch as they do on the map, keeping
+each group near its shapes (see the Border repair section). Regions are
+then placed within each group by matching the spread of the group on the
+map to the spread of its hexagons, so each group's regions keep their
+positions within it, mixed (70\% to 30\%) with their positions on the warped
+map, so regions near a border stay near the same neighbours.
 }
 \details{
 This is the default of \code{\link[=hexmap]{hexmap()}}, and one of the \link{layouts}. Without
@@ -139,6 +187,25 @@ are slower, but more likely to make every group touch as on the map, and
 \code{iterations = 0} skips the repair (keeping the straight borders of
 \code{\link[=layout_slice]{layout_slice()}}, for example). Repair can't move whole groups, so groups
 that are placed far apart stay apart.
+
+The swaps minimise a cost with three weights, from 0 upwards:
+\itemize{
+\item \code{contact} (default 20) weighs the contacts between groups that are
+wrong. Each pair of groups that touch but don't share a border on the
+map counts once, plus a half for each hexagon edge between them, and
+each pair that share a border but don't touch counts the distance
+between them, in hexagon widths.
+\item \code{compactness} (default 1) weighs the number of hexagon edges between
+groups, which keeps groups compact, with short, smooth borders.
+\item \code{position} (default 0.3) weighs how far each group's hexagons move: the
+number of hexagons of each group times the squared distance its centre
+moves, in hexagon widths. This keeps groups where the layout placed them.
+}
+
+A larger \code{contact} makes more groups touch as on the map at the expense of
+ragged borders, and with \code{contact = 0}, the swaps only smooth the borders.
+\code{\link[=layout_shape]{layout_shape()}} keeps its outermost groups near their own shapes in place
+of \code{compactness} and \code{position}, which apply to its inner groups.
 
 With \code{border}, the regions of every group are then placed on its hexagons
 keeping their distances to borders as well as their positions: regions

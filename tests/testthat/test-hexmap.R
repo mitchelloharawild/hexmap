@@ -700,3 +700,15 @@ test_that("border repair is random, and repeats with set.seed()", {
     expect_identical(.Random.seed, before)
   }
 })
+
+test_that("the weights of border repair and the shape layout are used", {
+  set.seed(1)
+  # Without the contact weight, repair doesn't fix the contacts between blocks
+  free <- hexmap(ced, layout_compact(state, contact = 0), gap = 0)
+  expect_gt(length(setdiff(touching(free), borders)) + length(setdiff(borders, touching(free))), 0)
+  expect_true(all(group_pieces(free, free$state) == 1))
+  # The weights of the shape layout change its hexagons
+  shaped <- seeded(hexmap(ced, layout_shape(state, iterations = 0), gap = 0))
+  copied <- seeded(hexmap(ced, layout_shape(state, copy = 0, coast = 0, iterations = 0), gap = 0))
+  expect_false(isTRUE(all.equal(shaped, copied)))
+})

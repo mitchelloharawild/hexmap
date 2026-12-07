@@ -2,11 +2,13 @@
 # are warped by a diffusion cartogram (to areas in proportion to their numbers
 # of regions), and the warp is blended by shape towards a scaled copy of each
 # group's own shape, so groups keep their shapes better than the warp alone
-# allows. A hexagon lattice is grown over the warped landmasses, and split
+# allows. A hexagon lattice is grown over the warped landmasses (nearest to
+# a mix of the warped pieces and their scaled copies, by copy / 2), and split
 # between the pieces of each group (on each landmass) with exactly their
 # number of regions, nearest to a mix of the warped piece and its scaled
-# copy, which is moved towards the piece's hexagons over a few rounds. Pieces
-# with little coast are kept off the edge of the hexagons, and the borders
+# copy (by copy), which is moved towards the piece's hexagons over a few
+# rounds. Pieces with little coast (under a share of 0.15 of their boundary)
+# pay coast for each hexagon on the edge of the hexagons, and the borders
 # between pieces are then adjusted (by anneal_borders(), with the weights
 # repair) so that pieces touch where they share a border on the map. Within
 # each piece, regions are placed by the transform that matches the spread of
@@ -20,7 +22,7 @@
 #' @importFrom sf st_length st_make_grid st_make_valid st_point_on_surface st_union
 shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
                         resolution = 256, iterations = 30 * length(geometry),
-                        spacing = 1, weight = c(copy = 0.6, coast = 8),
+                        spacing = 1, copy = 0.6, coast = 8,
                         repair = repair_weight()) {
   n_region <- length(geometry)
   id <- as.integer(factor(group, exclude = NULL))
@@ -36,7 +38,7 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
   size <- tabulate(piece, n_piece)
   original <- do.call(c, lapply(split(geometry, piece), st_union))
   simple <- simplify_polygons(original, cellsize / 10)
-  coast <- coast_share(simple, land$geometry, cellsize / 20)
+  on_coast <- coast_share(simple, land$geometry, cellsize / 20)
   neighbour <- st_is_within_distance(original, original, cellsize / 20, sparse = FALSE) &
     outer(piece_land, piece_land, "==")
   warped <- st_make_valid(warp(simple))
@@ -67,8 +69,8 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
   for (b in order(n_land, decreasing = TRUE)) {
     if (n_land[b] == 0) next
     k <- piece_land == b
-    score <- 0.7 * apply(to_warped[, k, drop = FALSE], 1, min) +
-      0.3 * apply(to_scaled[, k, drop = FALSE], 1, min)
+    score <- (1 - copy / 2) * apply(to_warped[, k, drop = FALSE], 1, min) +
+      copy / 2 * apply(to_scaled[, k, drop = FALSE], 1, min)
     blocked <- near_tiles(owner > 0, adjacent, spacing)
     tiles <- grow_tiles(n_land[b], order(score), adjacent, blocked)
     owner[fill_tiles(tiles, score, adjacent, blocked)] <- b
@@ -83,13 +85,12 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
 
   # Pieces with little coast on the map stay off the edge of the hexagons
   extra <- matrix(0, length(tile), n_piece)
-  extra[lengths(adjacent) < 6, coast < 0.15] <- weight[["coast"]]
+  extra[lengths(adjacent) < 6, on_coast < 0.15] <- coast
 
   # Split each landmass's hexagons between its pieces, moving the scaled
   # copies halfway to the centroid of their hexagons each round
   for (round in 0:4) {
-    distance <- (1 - weight[["copy"]]) * to_warped +
-      weight[["copy"]] * signed_distance(centre, scaled) / cellsize
+    distance <- (1 - copy) * to_warped + copy * signed_distance(centre, scaled) / cellsize
     cost <- distance + pmax(distance, 0)^2 + extra
     label <- integer(length(tile))
     for (b in unique(land$landmass)) {

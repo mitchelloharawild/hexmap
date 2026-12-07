@@ -62,7 +62,8 @@ repair_groups <- function(tile, geometry, group, region_land, cellsize,
   tile
 }
 
-# The weights of the cost minimised by anneal_borders()
+# The weights of the cost minimised by anneal_borders(): the arguments
+# `contact`, `compactness` and `position` of every layout
 repair_weight <- function(contact = 20, compactness = 1, position = 0.3) {
   c(contact = contact, compactness = compactness, position = position)
 }
@@ -126,7 +127,8 @@ anneal_borders <- function(label, adjacent, xy, neighbour, iterations,
   }
   pieces <- function(label, p) max(0L, connected_components(adjacent, which(label == p)))
 
-  # Random swaps, with R's random numbers (set.seed() makes them repeat)
+  # Random swaps, with R's random numbers (set.seed() makes them repeat). The
+  # temperature falls linearly from 5 (in units of the cost) to near 0.
   current <- total(label)
   best <- label
   lowest <- current
@@ -160,8 +162,9 @@ anneal_borders <- function(label, adjacent, xy, neighbour, iterations,
 }
 
 # Returns a function giving the cost of placing regions i on hexagons j (the
-# indices of the regions holding them, with hex_piece the piece of each), as the squared difference between how
-# far each region is from each border and how far its hexagon is. The borders
+# indices of the regions holding them, with hex_piece the piece of each), as
+# the squared difference between how far each region is from each border and
+# how far its hexagon is. The borders
 # are the coast (the edge of the land, or of the hexagons) and each other
 # group. Distances are measured from the region's polygon, so large regions
 # touch more borders, in hexagon widths on the map warped by warp (if any),

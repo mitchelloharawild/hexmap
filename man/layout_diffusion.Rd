@@ -10,6 +10,9 @@ layout_diffusion(
   resolution = 256,
   proximity = 0.1,
   iterations = 30,
+  contact = 20,
+  compactness = 1,
+  position = 0.3,
   border = 0,
   island_gap = 0.5,
   island_spacing = 1
@@ -38,13 +41,36 @@ regions need, so hexagons pass from group to group. Each hexagon is given
 to groups by its squared distance to the group's warped shape plus
 \code{proximity} times its squared distance to the group's nearest region, so
 that a group gives up the hexagons far from its regions (e.g. outback
-rather than near its cities). With 0, only the shapes are used.}
+rather than near its cities). With 0, only the shapes are used. Not to be
+confused with the \code{copy} of \code{\link[=layout_shape]{layout_shape()}}, which weighs a scaled copy
+of each group's shape against its warped shape.}
 
 \item{iterations}{The number of swaps of hexagons between groups to try,
 per region and for each level of groups, when repairing the borders
 between groups (from 0 upwards). More iterations are slower, but more
 likely to make every group touch as on the map. With 0, the borders aren't
 repaired. See the Border repair section.}
+
+\item{contact}{How much to keep the contacts between groups as on the map
+when repairing borders, from 0 upwards: the weight on each pair of groups
+that touch but don't share a border on the map (plus a half for each
+hexagon edge between them), and on the distance, in hexagon widths,
+between groups that share a border but don't touch. Larger values make
+more groups touch as on the map, at the expense of ragged borders. With 0,
+repair only smooths the borders.}
+
+\item{compactness}{How much to keep groups compact when repairing borders,
+from 0 upwards: the weight on the number of hexagon edges between groups.
+Larger values give shorter, smoother borders, at the expense of contacts
+between groups. In \code{\link[=layout_shape]{layout_shape()}}, it only applies to inner groups, as
+the outermost groups are kept near their own shapes instead.}
+
+\item{position}{How much to keep groups where the layout placed them when
+repairing borders, from 0 upwards: the weight on the number of hexagons
+of each group times the squared distance, in hexagon widths, that the
+centre of its hexagons moves. Larger values move groups less, at the
+expense of contacts between groups. In \code{\link[=layout_shape]{layout_shape()}}, it only applies
+to inner groups.}
 
 \item{border}{How much to keep each region's distances to borders (the
 coast and each other group) when placing it, relative to keeping its
@@ -145,6 +171,25 @@ are slower, but more likely to make every group touch as on the map, and
 \code{iterations = 0} skips the repair (keeping the straight borders of
 \code{\link[=layout_slice]{layout_slice()}}, for example). Repair can't move whole groups, so groups
 that are placed far apart stay apart.
+
+The swaps minimise a cost with three weights, from 0 upwards:
+\itemize{
+\item \code{contact} (default 20) weighs the contacts between groups that are
+wrong. Each pair of groups that touch but don't share a border on the
+map counts once, plus a half for each hexagon edge between them, and
+each pair that share a border but don't touch counts the distance
+between them, in hexagon widths.
+\item \code{compactness} (default 1) weighs the number of hexagon edges between
+groups, which keeps groups compact, with short, smooth borders.
+\item \code{position} (default 0.3) weighs how far each group's hexagons move: the
+number of hexagons of each group times the squared distance its centre
+moves, in hexagon widths. This keeps groups where the layout placed them.
+}
+
+A larger \code{contact} makes more groups touch as on the map at the expense of
+ragged borders, and with \code{contact = 0}, the swaps only smooth the borders.
+\code{\link[=layout_shape]{layout_shape()}} keeps its outermost groups near their own shapes in place
+of \code{compactness} and \code{position}, which apply to its inner groups.
 
 With \code{border}, the regions of every group are then placed on its hexagons
 keeping their distances to borders as well as their positions: regions

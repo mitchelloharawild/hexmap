@@ -101,6 +101,24 @@
 #' [layout_slice()], for example). Repair can't move whole groups, so groups
 #' that are placed far apart stay apart.
 #'
+#' The swaps minimise a cost with three weights, from 0 upwards:
+#'
+#' * `contact` (default 20) weighs the contacts between groups that are
+#'   wrong. Each pair of groups that touch but don't share a border on the
+#'   map counts once, plus a half for each hexagon edge between them, and
+#'   each pair that share a border but don't touch counts the distance
+#'   between them, in hexagon widths.
+#' * `compactness` (default 1) weighs the number of hexagon edges between
+#'   groups, which keeps groups compact, with short, smooth borders.
+#' * `position` (default 0.3) weighs how far each group's hexagons move: the
+#'   number of hexagons of each group times the squared distance its centre
+#'   moves, in hexagon widths. This keeps groups where the layout placed them.
+#'
+#' A larger `contact` makes more groups touch as on the map at the expense of
+#' ragged borders, and with `contact = 0`, the swaps only smooth the borders.
+#' [layout_shape()] keeps its outermost groups near their own shapes in place
+#' of `compactness` and `position`, which apply to its inner groups.
+#'
 #' With `border`, the regions of every group are then placed on its hexagons
 #' keeping their distances to borders as well as their positions: regions
 #' near the coast or another group stay near it, and regions away from
@@ -120,6 +138,10 @@
 #' * `iterations` (every layout) is the number of hexagon swaps tried per
 #'   region, at each level of groups, when repairing the borders between
 #'   groups. See the Border repair section.
+#' * `contact`, `compactness` and `position` (every layout) are the weights
+#'   of the cost that border repair minimises: how much to keep the contacts
+#'   between groups as on the map, keep groups compact, and keep groups
+#'   where the layout placed them. See the Border repair section.
 #' * `border` (every layout) is how much to keep each region's distances to
 #'   borders when placing it. See the Border repair section.
 #' * `island_gap` (every layout) is the distance on the map, in hexagon
@@ -135,12 +157,15 @@
 #'
 #' Arguments that set how far the map is distorted are named after what they
 #' change, and range from 0 to 1: `cartogram` is how far the whole map is
-#' warped towards a cartogram, and `shape` is how far each group is then
-#' restored to its own shape. Arguments that weigh one thing to keep against
-#' the position of regions are named after what they keep, range from 0
-#' (ignore it) upwards, and keep it more as they increase: `proximity` (keep
-#' groups' hexagons near their regions) and `border` (keep regions' distances
-#' to borders).
+#' warped towards a cartogram, `shape` is how far each group is then restored
+#' to its own shape, and `copy` is how far each group's hexagons follow a
+#' scaled copy of its shape rather than its warped shape. Arguments that weigh
+#' one thing to keep against others are named after what they keep, range
+#' from 0 (ignore it) upwards, and keep it more as they increase: `proximity`
+#' (keep groups' hexagons near their regions), `coast` (keep inland groups off
+#' the edge of the hexagons), `contact` (keep the contacts between groups),
+#' `compactness` (keep groups compact), `position` (keep groups where they
+#' were placed) and `border` (keep regions' distances to borders).
 #'
 #' @section Islands:
 #' Each layout splits the land into landmasses: polygons of the map closer
@@ -277,7 +302,9 @@ NULL
 #'   to groups by its squared distance to the group's warped shape plus
 #'   `proximity` times its squared distance to the group's nearest region, so
 #'   that a group gives up the hexagons far from its regions (e.g. outback
-#'   rather than near its cities). With 0, only the shapes are used.
+#'   rather than near its cities). With 0, only the shapes are used. Not to be
+#'   confused with the `copy` of [layout_shape()], which weighs a scaled copy
+#'   of each group's shape against its warped shape.
 #'
 #' @inherit layouts return
 #' @references
@@ -296,14 +323,14 @@ NULL
 #' }
 #' @export
 layout_diffusion <- function(group = NULL, cartogram = 0.75, resolution = 256,
-                             proximity = 0.1, iterations = 30, border = 0,
+                             proximity = 0.1, iterations = 30, contact = 20,
+                             compactness = 1, position = 0.3, border = 0,
                              island_gap = 0.5, island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_number(cartogram, 0, 1)
   check_number(resolution, 16, Inf)
   check_number(proximity, 0, Inf)
-  check_number(iterations, 0, Inf)
-  check_number(border, 0, Inf)
+  repair <- check_repair(iterations, contact, compactness, position, border)
   check_number(island_gap, 0, Inf)
   check_count(island_spacing)
   resolution <- 2 * round(resolution / 2)
@@ -316,7 +343,7 @@ layout_diffusion <- function(group = NULL, cartogram = 0.75, resolution = 256,
     result <- nest_result(layout_result(layout$tile, groups, layout$cellsize,
                                         land$landmass), layout$point)
     repair_levels(result, regions, from = 1, iterations = iterations, border = border,
-                  point = layout$point, warp = layout$warp)
+                  weight = repair, point = layout$point, warp = layout$warp)
   }
 }
 
@@ -366,12 +393,12 @@ layout_diffusion <- function(group = NULL, cartogram = 0.75, resolution = 256,
 #' anchor <- st_sf(state = "ACT", geometry = st_sfc(st_point(c(153, -33)), crs = 4326))
 #' election_hex <- hexmap(election, layout_compact(state, anchor = anchor))
 #' @export
-layout_compact <- function(group = NULL, anchor = NULL, iterations = 30, border = 0,
+layout_compact <- function(group = NULL, anchor = NULL, iterations = 30,
+                           contact = 20, compactness = 1, position = 0.3, border = 0,
                            island_gap = 0.5, island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_anchor_shape(anchor)
-  check_number(iterations, 0, Inf)
-  check_number(border, 0, Inf)
+  repair <- check_repair(iterations, contact, compactness, position, border)
   check_number(island_gap, 0, Inf)
   check_count(island_spacing)
   function(regions) {
@@ -384,7 +411,7 @@ layout_compact <- function(group = NULL, anchor = NULL, iterations = 30, border 
     result <- layout_result(layout$tile[layout$index], groups, regions$cellsize,
                             landmass)
     repair_levels(nest_result(result), regions, from = 1, iterations = iterations,
-                  border = border)
+                  border = border, weight = repair)
   }
 }
 
@@ -464,12 +491,12 @@ layout_compact <- function(group = NULL, anchor = NULL, iterations = 30, border 
 #'                                               anchor = anchor))
 #' @export
 layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 30,
-                         border = 0, island_gap = 0.5, island_spacing = 1) {
+                         contact = 20, compactness = 1, position = 0.3, border = 0,
+                         island_gap = 0.5, island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_anchor_shape(anchor)
   check_tree_shape(tree)
-  check_number(iterations, 0, Inf)
-  check_number(border, 0, Inf)
+  repair <- check_repair(iterations, contact, compactness, position, border)
   check_number(island_gap, 0, Inf)
   check_count(island_spacing)
   function(regions) {
@@ -481,7 +508,8 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 
     # Every level of groups is cut apart by the slices
     result <- layout_result(layout$tile[layout$index], groups, regions$cellsize,
                             landmass)
-    repair_levels(result, regions, from = 1, iterations = iterations, border = border)
+    repair_levels(result, regions, from = 1, iterations = iterations, border = border,
+                  weight = repair)
   }
 }
 
@@ -492,13 +520,15 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 
 #' (Gastner & Newman, 2004), blended towards a scaled copy of each group's own
 #' shape (by `shape`), so that groups keep their shapes while still touching
 #' their neighbours, at the expense of the outline of the whole map. The
-#' hexagons are split between groups nearest to these shapes, keeping groups
-#' with little coast (such as the ACT) off the edge of the hexagons, and the
-#' borders between groups are repaired so that groups touch as they do on the
-#' map (see the Border repair section). Regions are then placed within each
-#' group by
-#' matching the spread of the group on the map to the spread of its hexagons,
-#' so each group's regions keep their positions within it.
+#' hexagons are split between groups nearest to these shapes and to scaled
+#' copies of the groups (by `copy`), keeping groups with little coast (such as
+#' the ACT) off the edge of the hexagons (by `coast`), and the borders between
+#' groups are repaired so that groups touch as they do on the map, keeping
+#' each group near its shapes (see the Border repair section). Regions are
+#' then placed within each group by matching the spread of the group on the
+#' map to the spread of its hexagons, so each group's regions keep their
+#' positions within it, mixed (70% to 30%) with their positions on the warped
+#' map, so regions near a border stay near the same neighbours.
 #'
 #' This is the default of [hexmap()], and one of the [layouts]. Without
 #' groups, all regions form one group, which is kept close to the outline of
@@ -526,11 +556,47 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 
 #' @param resolution The width of the grid used to find the diffusion
 #'   cartogram, in cells (at least 16). Larger grids are more accurate for
 #'   small groups but slower.
+#' @param copy How far to split the hexagons between groups by a scaled copy
+#'   of each group's own shape rather than by its warped shape, from 0 (the
+#'   warped shape) to 1 (the scaled copy). Each hexagon goes to the group
+#'   nearest to `1 - copy` times its distance to the warped shape plus `copy`
+#'   times its distance to the copy, and the hexagons of each landmass are
+#'   grown nearest to the same mix with half the weight on the copies. Larger
+#'   values keep each group's own shape at the expense of how well groups fit
+#'   together. Unlike `shape`, which changes the warp of the whole map,
+#'   `copy` only changes which hexagons each group takes. It is not the
+#'   `proximity` of [layout_diffusion()], which keeps hexagons near each
+#'   group's regions.
+#' @param coast How much to keep groups with little coast on the map (under
+#'   15% of their boundary, such as the ACT) off the edge of the hexagons, from
+#'   0 upwards. A hexagon `d` hexagon widths outside a group's shapes costs
+#'   that group `d + d^2`, and each hexagon on the edge costs such a group
+#'   `coast` more, so the default of 8 is as bad as being about 2.4 widths
+#'   outside its shapes. With 0, these groups can take hexagons on the edge
+#'   as any other group.
 #' @param iterations The number of swaps of hexagons between groups to try,
 #'   per region and for each level of groups, when repairing the borders
 #'   between groups (from 0 upwards). More iterations are slower, but more
 #'   likely to make every group touch as on the map. With 0, the borders aren't
 #'   repaired. See the Border repair section.
+#' @param contact How much to keep the contacts between groups as on the map
+#'   when repairing borders, from 0 upwards: the weight on each pair of groups
+#'   that touch but don't share a border on the map (plus a half for each
+#'   hexagon edge between them), and on the distance, in hexagon widths,
+#'   between groups that share a border but don't touch. Larger values make
+#'   more groups touch as on the map, at the expense of ragged borders. With 0,
+#'   repair only smooths the borders.
+#' @param compactness How much to keep groups compact when repairing borders,
+#'   from 0 upwards: the weight on the number of hexagon edges between groups.
+#'   Larger values give shorter, smoother borders, at the expense of contacts
+#'   between groups. In [layout_shape()], it only applies to inner groups, as
+#'   the outermost groups are kept near their own shapes instead.
+#' @param position How much to keep groups where the layout placed them when
+#'   repairing borders, from 0 upwards: the weight on the number of hexagons
+#'   of each group times the squared distance, in hexagon widths, that the
+#'   centre of its hexagons moves. Larger values move groups less, at the
+#'   expense of contacts between groups. In [layout_shape()], it only applies
+#'   to inner groups.
 #' @param border How much to keep each region's distances to borders (the
 #'   coast and each other group) when placing it, relative to keeping its
 #'   position, from 0 upwards. Distances are measured from each region's
@@ -563,14 +629,16 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 
 #' election_hex <- hexmap(election, layout_shape(state))
 #' }
 #' @export
-layout_shape <- function(group = NULL, shape = 0.4, resolution = 256,
-                         iterations = 30, border = 0, island_gap = 0.5,
-                         island_spacing = 1) {
+layout_shape <- function(group = NULL, shape = 0.4, copy = 0.6, coast = 8,
+                         resolution = 256, iterations = 30, contact = 20,
+                         compactness = 1, position = 0.3, border = 0,
+                         island_gap = 0.5, island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_number(shape, 0, 1)
+  check_number(copy, 0, 1)
+  check_number(coast, 0, Inf)
   check_number(resolution, 16, Inf)
-  check_number(iterations, 0, Inf)
-  check_number(border, 0, Inf)
+  repair <- check_repair(iterations, contact, compactness, position, border)
   check_number(island_gap, 0, Inf)
   check_count(island_spacing)
   resolution <- 2 * round(resolution / 2)
@@ -581,12 +649,13 @@ layout_shape <- function(group = NULL, shape = 0.4, resolution = 256,
     layout <- shape_tiles(regions$geometry, outer_group(groups, n), land,
                           regions$cellsize, shape, resolution,
                           iterations = round(iterations * n),
-                          spacing = island_spacing)
+                          spacing = island_spacing, copy = copy, coast = coast,
+                          repair = repair)
     result <- nest_result(layout_result(layout$tile, groups, layout$cellsize,
                                         land$landmass), layout$point)
     # The outermost groups were repaired as they were placed
     repair_levels(result, regions, from = 2, iterations = iterations, border = border,
-                  point = layout$point, warp = layout$warp)
+                  weight = repair, point = layout$point, warp = layout$warp)
   }
 }
 
@@ -795,6 +864,17 @@ check_tree_groups <- function(node, groups, within, path = character()) {
                       within & as.character(groups[[k]]) == inner$name,
                       c(path, inner$name))
   }
+}
+
+# Checks the arguments of border repair shared by every layout, and returns
+# the weights of its cost (see anneal_borders())
+check_repair <- function(iterations, contact, compactness, position, border) {
+  check_number(iterations, 0, Inf)
+  check_number(contact, 0, Inf)
+  check_number(compactness, 0, Inf)
+  check_number(position, 0, Inf)
+  check_number(border, 0, Inf)
+  repair_weight(contact, compactness, position)
 }
 
 check_count <- function(x) {

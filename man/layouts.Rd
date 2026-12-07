@@ -115,6 +115,25 @@ are slower, but more likely to make every group touch as on the map, and
 \code{\link[=layout_slice]{layout_slice()}}, for example). Repair can't move whole groups, so groups
 that are placed far apart stay apart.
 
+The swaps minimise a cost with three weights, from 0 upwards:
+\itemize{
+\item \code{contact} (default 20) weighs the contacts between groups that are
+wrong. Each pair of groups that touch but don't share a border on the
+map counts once, plus a half for each hexagon edge between them, and
+each pair that share a border but don't touch counts the distance
+between them, in hexagon widths.
+\item \code{compactness} (default 1) weighs the number of hexagon edges between
+groups, which keeps groups compact, with short, smooth borders.
+\item \code{position} (default 0.3) weighs how far each group's hexagons move: the
+number of hexagons of each group times the squared distance its centre
+moves, in hexagon widths. This keeps groups where the layout placed them.
+}
+
+A larger \code{contact} makes more groups touch as on the map at the expense of
+ragged borders, and with \code{contact = 0}, the swaps only smooth the borders.
+\code{\link[=layout_shape]{layout_shape()}} keeps its outermost groups near their own shapes in place
+of \code{compactness} and \code{position}, which apply to its inner groups.
+
 With \code{border}, the regions of every group are then placed on its hexagons
 keeping their distances to borders as well as their positions: regions
 near the coast or another group stay near it, and regions away from
@@ -136,6 +155,10 @@ takes it:
 \item \code{iterations} (every layout) is the number of hexagon swaps tried per
 region, at each level of groups, when repairing the borders between
 groups. See the Border repair section.
+\item \code{contact}, \code{compactness} and \code{position} (every layout) are the weights
+of the cost that border repair minimises: how much to keep the contacts
+between groups as on the map, keep groups compact, and keep groups
+where the layout placed them. See the Border repair section.
 \item \code{border} (every layout) is how much to keep each region's distances to
 borders when placing it. See the Border repair section.
 \item \code{island_gap} (every layout) is the distance on the map, in hexagon
@@ -152,12 +175,15 @@ placed relative to each other. See the Anchors section.
 
 Arguments that set how far the map is distorted are named after what they
 change, and range from 0 to 1: \code{cartogram} is how far the whole map is
-warped towards a cartogram, and \code{shape} is how far each group is then
-restored to its own shape. Arguments that weigh one thing to keep against
-the position of regions are named after what they keep, range from 0
-(ignore it) upwards, and keep it more as they increase: \code{proximity} (keep
-groups' hexagons near their regions) and \code{border} (keep regions' distances
-to borders).
+warped towards a cartogram, \code{shape} is how far each group is then restored
+to its own shape, and \code{copy} is how far each group's hexagons follow a
+scaled copy of its shape rather than its warped shape. Arguments that weigh
+one thing to keep against others are named after what they keep, range
+from 0 (ignore it) upwards, and keep it more as they increase: \code{proximity}
+(keep groups' hexagons near their regions), \code{coast} (keep inland groups off
+the edge of the hexagons), \code{contact} (keep the contacts between groups),
+\code{compactness} (keep groups compact), \code{position} (keep groups where they
+were placed) and \code{border} (keep regions' distances to borders).
 }
 
 \section{Islands}{
