@@ -13,8 +13,9 @@
 #'   more of the outline of the map.
 #' * [layout_compact()] draws each group as a compact block of hexagons.
 #' * [layout_slice()] cuts the map into groups with straight borders.
-#' * [layout_repair()] adjusts the borders of any other layout, so that
-#'   groups touch where they share a border on the map.
+#'
+#' Every layout then adjusts the borders between groups, so that groups touch
+#' where they share a border on the map (see the Border repair section).
 #'
 #' Without groups, all regions form a single group, which every layout keeps
 #' close to the outline of the map, except [layout_compact()], which draws it
@@ -37,13 +38,13 @@
 #' their outer groups, so a region named "North" in two states is two groups.
 #' The hexagons of each group are contiguous at every level, and each inner
 #' group is kept within the hexagons of its outer group. [layout_slice()]
-#' cuts apart the groups at every level, so all borders are straight. The
-#' other layouts lay out the outermost groups, then split the hexagons of
-#' each group between its inner groups by where their regions were placed
-#' (and [layout_shape()] then adjusts the borders between inner groups,
-#' as for outer groups). The `gap` of [hexmap()] can give a gap for each
-#' level, such as `gap = c(0.2, 0.05)`, and a border between outer groups
-#' takes the largest gap of any level it separates.
+#' cuts apart the groups at every level, with straight borders. The other
+#' layouts lay out the outermost groups, then split the hexagons of each group
+#' between its inner groups by where their regions were placed. Every layout
+#' then repairs the borders at each level in turn (see the Border repair
+#' section). The `gap` of [hexmap()] can give a gap for each level, such as
+#' `gap = c(0.2, 0.05)`, and a border between outer groups takes the largest
+#' gap of any level it separates.
 #'
 #' @section Anchors:
 #' `anchor` ([layout_compact()], [layout_slice()]) gives positions to use in
@@ -77,26 +78,52 @@
 #' and anchors the city divisions of NSW in its south, placing them on the
 #' south side of the hexagons of NSW. Each group can be anchored once.
 #'
+#' Anchors place the groups before their borders are repaired (see the
+#' Border repair section), and repair makes groups touch as they do on the
+#' map, so it can move an anchored group back towards its neighbours on the
+#' map. Use `iterations = 0` to keep the groups as anchored.
+#'
+#' @section Border repair:
+#' After placing the groups, every layout repairs the borders between them,
+#' so that groups touch where they share a border on the map, and don't touch
+#' where they don't. Pairs of hexagons are swapped across the borders between
+#' groups (by simulated annealing), which keeps the hexagons of the layout,
+#' the number of hexagons of each group, and each group's hexagons contiguous
+#' and compact. Groups only swap hexagons with groups on the same landmass,
+#' and inner groups only with groups of the same outer group, so the borders
+#' are repaired at each level of nested groups in turn, outermost first.
+#' Regions of groups whose hexagons changed are then placed again on their
+#' group's hexagons.
+#'
+#' `iterations` is the number of swaps tried per region at each level: more
+#' are slower, but more likely to make every group touch as on the map, and
+#' `iterations = 0` skips the repair (keeping the straight borders of
+#' [layout_slice()], for example). Repair can't move whole groups, so groups
+#' that are placed far apart stay apart.
+#'
+#' With `border`, the regions of every group are then placed on its hexagons
+#' keeping their distances to borders as well as their positions: regions
+#' near the coast or another group stay near it, and regions away from
+#' borders stay away from them.
+#'
 #' @section Arguments shared by layouts:
 #' An argument has the same name, meaning and default in every layout that
 #' takes it:
 #'
-#' * `group` (every layout except [layout_repair()], which uses the groups of
-#'   the layout it repairs) is the groups of regions to keep together.
-#' * `island_gap` (every layout except [layout_repair()], which uses the
-#'   landmasses of the layout it repairs) is the distance on the map, in
-#'   hexagon widths, beyond which landmasses are tiled separately, with one
-#'   hexagon for each of their regions. `Inf` tiles all land together. See
-#'   the Islands section.
-#' * `island_spacing` (every layout except [layout_repair()]) is the least
-#'   number of empty hexagons between the hexagons of different landmasses.
+#' * `group` (every layout) is the groups of regions to keep together.
+#' * `iterations` (every layout) is the number of hexagon swaps tried per
+#'   region, at each level of groups, when repairing the borders between
+#'   groups. See the Border repair section.
+#' * `border` (every layout) is how much to keep each region's distances to
+#'   borders when placing it. See the Border repair section.
+#' * `island_gap` (every layout) is the distance on the map, in hexagon
+#'   widths, beyond which landmasses are tiled separately, with one hexagon
+#'   for each of their regions. `Inf` tiles all land together. See the
+#'   Islands section.
+#' * `island_spacing` (every layout) is the least number of empty hexagons
+#'   between the hexagons of different landmasses.
 #' * `resolution` ([layout_shape()], [layout_diffusion()]) is the size of
 #'   the grid used to find the diffusion cartogram.
-#' * `iterations` ([layout_shape()], [layout_repair()]) is the number of
-#'   hexagon swaps tried per region when adjusting the borders between groups.
-#'   [layout_shape()] already adjusts the borders of its groups, so
-#'   `layout_repair(layout_shape())` only adds more swaps: increase the
-#'   `iterations` of [layout_shape()] instead.
 #' * `anchor` ([layout_compact()], [layout_slice()]) moves where groups are
 #'   placed relative to each other. See the Anchors section.
 #'
@@ -140,28 +167,20 @@
 #'   of `regions$geometry`, in the order of the regions.
 #' * `groups`: the groups of regions, as a data frame with one row for each
 #'   region and a column for each level of groups (outermost first), or
-#'   `NULL` without groups. [hexmap()] cuts gaps between them, and
-#'   [layout_repair()] repairs them. Each group's hexagons should be
-#'   contiguous on each landmass.
+#'   `NULL` without groups. [hexmap()] cuts gaps between them. Each group's
+#'   hexagons should be contiguous on each landmass.
 #' * `cellsize`: the width of the hexagons (the distance between the centres
 #'   of neighbouring hexagons), which sets the size of the gaps between
 #'   groups. It is `regions$cellsize` unless the layout resizes the hexagons.
 #' * `landmass`: the landmass of each region, as a vector with one value for
 #'   each region, such as `regions$landmasses(0.5)$landmass`, or `rep(1, n)`
-#'   for a layout that tiles all land together. [layout_repair()] only swaps
-#'   hexagons between groups on the same landmass.
-#' * `point` (optional): a matrix with a row for each region and two
-#'   columns, giving the position (in the coordinates of the hexagons) that
-#'   the region was placed from. [layout_repair()] places regions nearest to
-#'   these positions, or else to the hexagons they had.
-#' * `warp` (optional): a function that warps geometries as the layout warped
-#'   the map, which `layout_repair(border = )` uses to measure the distances
-#'   of regions to borders.
+#'   for a layout that tiles all land together.
 #'
-#' Any other result is an error, including the hexagons alone as an `sfc`,
-#' which can't give the width of the hexagons or their landmasses. For
-#' example, this layout places the regions of each state in a row of
-#' hexagons, from west to east:
+#' [hexmap()] uses the hexagons as they are, so a custom layout's borders
+#' are not repaired. Any other result is an error, including the hexagons
+#' alone as an `sfc`, which can't give the width of the hexagons or their
+#' landmasses. For example, this layout places the regions of each state in a
+#' row of hexagons, from west to east:
 #'
 #' ```
 #' layout_row <- function(regions) {
@@ -235,6 +254,7 @@ NULL
 #'
 #' @inheritSection layouts Groups
 #' @inheritSection layouts Islands
+#' @inheritSection layouts Border repair
 #'
 #' @inheritParams layout_shape
 #' @param cartogram How far to warp the map, from 0 (keep the outline of the
@@ -270,12 +290,14 @@ NULL
 #' }
 #' @export
 layout_diffusion <- function(group = NULL, cartogram = 0.75, resolution = 256,
-                             proximity = 0.1, island_gap = 0.5,
-                             island_spacing = 1) {
+                             proximity = 0.1, iterations = 30, border = 0,
+                             island_gap = 0.5, island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_number(cartogram, 0, 1)
   check_number(resolution, 16, Inf)
   check_number(proximity, 0, Inf)
+  check_number(iterations, 0, Inf)
+  check_number(border, 0, Inf)
   check_number(island_gap, 0, Inf)
   check_count(island_spacing)
   resolution <- 2 * round(resolution / 2)
@@ -285,9 +307,10 @@ layout_diffusion <- function(group = NULL, cartogram = 0.75, resolution = 256,
     layout <- diffusion_tiles(regions$geometry, outer_group(groups, length(regions$geometry)),
                               land, regions$cellsize, cartogram, resolution,
                               proximity, island_spacing)
-    result <- layout_result(layout$tile, groups, layout$cellsize,
-                            land$landmass, layout$point, layout$warp)
-    nest_result(result, regions)
+    result <- nest_result(layout_result(layout$tile, groups, layout$cellsize,
+                                        land$landmass), layout$point)
+    repair_levels(result, regions, from = 1, iterations = iterations, border = border,
+                  point = layout$point, warp = layout$warp)
   }
 }
 
@@ -297,9 +320,10 @@ layout_diffusion <- function(group = NULL, cartogram = 0.75, resolution = 256,
 #' drawn election maps. Each group is treated as a circle with the area of its
 #' hexagons, and the circles are arranged so that neighbouring groups keep
 #' their direction from each other (weighting longer shared borders more),
-#' then packed together without overlapping. Blocks only touch where they
-#' happen to be packed together, so use [layout_repair()] to make groups touch
-#' as they do on the map. This is one of the [layouts] for [hexmap()].
+#' then packed together without overlapping. The borders between blocks are
+#' then repaired so that groups touch as they do on the map (see the Border
+#' repair section), though blocks packed next to groups they don't border on
+#' the map can still touch them. This is one of the [layouts] for [hexmap()].
 #'
 #' Without groups, all regions are drawn as one compact block.
 #'
@@ -313,6 +337,7 @@ layout_diffusion <- function(group = NULL, cartogram = 0.75, resolution = 256,
 #' @inheritSection layouts Groups
 #' @inheritSection layouts Islands
 #' @inheritSection layouts Anchors
+#' @inheritSection layouts Border repair
 #'
 #' @inheritParams layout_shape
 #' @param anchor Positions to use in place of the centroids of some groups,
@@ -335,10 +360,12 @@ layout_diffusion <- function(group = NULL, cartogram = 0.75, resolution = 256,
 #' anchor <- st_sf(state = "ACT", geometry = st_sfc(st_point(c(153, -33)), crs = 4326))
 #' election_hex <- hexmap(election, layout_compact(state, anchor = anchor))
 #' @export
-layout_compact <- function(group = NULL, anchor = NULL, island_gap = 0.5,
-                           island_spacing = 1) {
+layout_compact <- function(group = NULL, anchor = NULL, iterations = 30, border = 0,
+                           island_gap = 0.5, island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_anchor_shape(anchor)
+  check_number(iterations, 0, Inf)
+  check_number(border, 0, Inf)
   check_number(island_gap, 0, Inf)
   check_count(island_spacing)
   function(regions) {
@@ -350,7 +377,8 @@ layout_compact <- function(group = NULL, anchor = NULL, island_gap = 0.5,
                             island_spacing)
     result <- layout_result(layout$tile[layout$index], groups, regions$cellsize,
                             landmass)
-    nest_result(result, regions)
+    repair_levels(nest_result(result), regions, from = 1, iterations = iterations,
+                  border = border)
   }
 }
 
@@ -366,8 +394,9 @@ layout_compact <- function(group = NULL, anchor = NULL, island_gap = 0.5,
 #'
 #' Without groups, each landmass is drawn as one rectangle of hexagons.
 #'
-#' Groups at every level are cut apart, so all borders are straight. Use
-#' [layout_repair()] to bend them so that groups touch as they do on the map.
+#' Groups at every level are cut apart with straight borders, which are then
+#' bent so that groups touch as they do on the map (see the Border repair
+#' section). Use `iterations = 0` to keep the borders straight.
 #'
 #' Each landmass (see the Islands section) is drawn as its own rectangle of
 #' hexagons, with the aspect ratio of the landmass, and cut into its groups
@@ -379,6 +408,7 @@ layout_compact <- function(group = NULL, anchor = NULL, island_gap = 0.5,
 #' @inheritSection layouts Groups
 #' @inheritSection layouts Islands
 #' @inheritSection layouts Anchors
+#' @inheritSection layouts Border repair
 #'
 #' @inheritParams layout_shape
 #' @param tree The order in which groups are cut apart, as a nested list of
@@ -427,11 +457,13 @@ layout_compact <- function(group = NULL, anchor = NULL, island_gap = 0.5,
 #' election_hex <- hexmap(election, layout_slice(c(state, area), tree = tree,
 #'                                               anchor = anchor))
 #' @export
-layout_slice <- function(group = NULL, tree = NULL, anchor = NULL,
-                         island_gap = 0.5, island_spacing = 1) {
+layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 30,
+                         border = 0, island_gap = 0.5, island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_anchor_shape(anchor)
   check_tree_shape(tree)
+  check_number(iterations, 0, Inf)
+  check_number(border, 0, Inf)
   check_number(island_gap, 0, Inf)
   check_count(island_spacing)
   function(regions) {
@@ -441,7 +473,9 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL,
                           anchor_levels(anchor, groups, regions$geometry),
                           check_tree(tree, groups), island_spacing)
     # Every level of groups is cut apart by the slices
-    layout_result(layout$tile[layout$index], groups, regions$cellsize, landmass)
+    result <- layout_result(layout$tile[layout$index], groups, regions$cellsize,
+                            landmass)
+    repair_levels(result, regions, from = 1, iterations = iterations, border = border)
   }
 }
 
@@ -454,8 +488,9 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL,
 #' their neighbours, at the expense of the outline of the whole map. The
 #' hexagons are split between groups nearest to these shapes, keeping groups
 #' with little coast (such as the ACT) off the edge of the hexagons, and the
-#' borders between groups are adjusted (by simulated annealing) so that groups
-#' touch as they do on the map. Regions are then placed within each group by
+#' borders between groups are repaired so that groups touch as they do on the
+#' map (see the Border repair section). Regions are then placed within each
+#' group by
 #' matching the spread of the group on the map to the spread of its hexagons,
 #' so each group's regions keep their positions within it.
 #'
@@ -471,6 +506,7 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL,
 #'
 #' @inheritSection layouts Groups
 #' @inheritSection layouts Islands
+#' @inheritSection layouts Border repair
 #'
 #' @param group The columns of the map that give the groups of regions to
 #'   keep together (e.g. states), selected as in `dplyr::select()`, such as
@@ -485,10 +521,19 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL,
 #'   cartogram, in cells (at least 16). Larger grids are more accurate for
 #'   small groups but slower.
 #' @param iterations The number of swaps of hexagons between groups to try,
-#'   per region and for each level of groups, when adjusting the borders
+#'   per region and for each level of groups, when repairing the borders
 #'   between groups (from 0 upwards). More iterations are slower, but more
 #'   likely to make every group touch as on the map. With 0, the borders aren't
-#'   adjusted.
+#'   repaired. See the Border repair section.
+#' @param border How much to keep each region's distances to borders (the
+#'   coast and each other group) when placing it, relative to keeping its
+#'   position, from 0 upwards. Distances are measured from each region's
+#'   polygon (on the warped map, for layouts that warp it), in hexagon widths,
+#'   and only up to 3 widths, so only regions near a border are held to it.
+#'   With `border = 1`, a region one hexagon further from a border than on the
+#'   map is as bad as a region one hexagon from its position. Larger values
+#'   keep borders at the expense of the order of regions within groups. With
+#'   0, only regions of groups whose hexagons changed are placed again.
 #' @param island_gap The distance on the map, in hexagon widths, beyond which
 #'   landmasses are tiled separately, from 0 upwards. Use `Inf` to tile all
 #'   land together. See the Islands section.
@@ -513,11 +558,13 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL,
 #' }
 #' @export
 layout_shape <- function(group = NULL, shape = 0.4, resolution = 256,
-                         iterations = 30, island_gap = 0.5, island_spacing = 1) {
+                         iterations = 30, border = 0, island_gap = 0.5,
+                         island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_number(shape, 0, 1)
   check_number(resolution, 16, Inf)
   check_number(iterations, 0, Inf)
+  check_number(border, 0, Inf)
   check_number(island_gap, 0, Inf)
   check_count(island_spacing)
   resolution <- 2 * round(resolution / 2)
@@ -529,65 +576,11 @@ layout_shape <- function(group = NULL, shape = 0.4, resolution = 256,
                           regions$cellsize, shape, resolution,
                           iterations = round(iterations * n),
                           spacing = island_spacing)
-    result <- layout_result(layout$tile, groups, layout$cellsize,
-                            land$landmass, layout$point, layout$warp)
-    nest_result(result, regions, iterations = iterations)
-  }
-}
-
-#' Repair the borders of a layout
-#'
-#' Wraps any layout (and uses its groups) to then adjust the borders between
-#' groups, so that groups touch where they share a border on the map, and
-#' don't touch where they don't. Pairs of hexagons are swapped across group
-#' borders (by simulated annealing), which keeps the hexagons of the layout,
-#' and keeps each group's hexagons contiguous and compact. Repairing a slice
-#' layout bends its straight borders. With `border`, the regions are then
-#' placed on their group's hexagons keeping their distances to borders as well
-#' as their positions: regions near the coast or another group stay near it,
-#' and regions away from borders stay away from them. This is one of the
-#' [layouts] for [hexmap()].
-#'
-#' The groups and landmasses are those of `layout`, so they are not arguments
-#' of `layout_repair()`: groups only swap hexagons with groups on the same
-#' landmass, so the hexagons of each landmass are kept. [layout_shape()] already adjusts the
-#' borders of its groups, so `layout_repair(layout_shape())` only adds more
-#' swaps: increase the `iterations` of [layout_shape()] instead.
-#'
-#' @param layout The layout to repair, such as [layout_compact()].
-#' @param iterations The number of swaps of hexagons between groups to try,
-#'   per region and for each level of groups, when adjusting the borders
-#'   between groups (from 0 upwards). More iterations are slower, but more
-#'   likely to make every group touch as on the map. With 0, the borders aren't
-#'   adjusted.
-#' @param border How much to keep each region's distance to borders (the coast
-#'   and each other group) when placing it, relative to keeping its position,
-#'   from 0 upwards. Distances are measured from each region's polygon, in
-#'   hexagon widths, and only up to 3 widths, so only regions near a border
-#'   are held to it. With `border = 1`, a region one hexagon further from a
-#'   border than on the map is as bad as a region one hexagon from its
-#'   position. Larger values keep borders at the expense of the order of
-#'   regions within groups. With 0, only regions of groups whose hexagons
-#'   changed are placed again.
-#'
-#' @inherit layouts return
-#' @examples
-#' library(sf)
-#' # The 2025 Australian federal election, in Australian Albers
-#' election <- st_transform(aus_election_2025, 3577)
-#'
-#' \donttest{
-#' # Compact blocks that touch as the states do
-#' election_hex <- hexmap(election, layout_repair(layout_compact(state)))
-#' }
-#' @export
-layout_repair <- function(layout, iterations = 30, border = 0) {
-  check_layout(layout)
-  check_number(iterations, 0, Inf)
-  check_number(border, 0, Inf)
-  function(regions) {
-    result <- as_layout_result(layout(regions), regions)
-    repair_levels(result, regions, from = 1, iterations = iterations, border = border)
+    result <- nest_result(layout_result(layout$tile, groups, layout$cellsize,
+                                        land$landmass), layout$point)
+    # The outermost groups were repaired as they were placed
+    repair_levels(result, regions, from = 2, iterations = iterations, border = border,
+                  point = layout$point, warp = layout$warp)
   }
 }
 
@@ -822,7 +815,7 @@ check_layout <- function(layout) {
          "`layout_shape()`.", call. = FALSE)
   }
   factories <- c("layout_shape", "layout_diffusion", "layout_compact",
-                 "layout_slice", "layout_repair")
+                 "layout_slice")
   factory <- factories[vapply(factories, function(f) {
     identical(layout, get(f, envir = asNamespace("hexmap")))
   }, logical(1))]

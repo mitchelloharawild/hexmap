@@ -3,7 +3,6 @@
 export(hexmap)
 export(layout_compact)
 export(layout_diffusion)
-export(layout_repair)
 export(layout_shape)
 export(layout_slice)
 importFrom(rlang,

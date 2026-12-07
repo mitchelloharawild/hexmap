@@ -39,8 +39,7 @@
 #'   columns of the map, so a layout with groups needs an sf object.
 #' @param layout How the hexagons, and the groups of regions, are arranged,
 #'   as a layout function such as [layout_shape()] (the default),
-#'   [layout_diffusion()], [layout_compact()] or [layout_slice()], optionally
-#'   wrapped in [layout_repair()] to fix which groups touch, or a custom
+#'   [layout_diffusion()], [layout_compact()] or [layout_slice()], or a custom
 #'   layout (see the Custom layouts section of [layouts]). The groups are
 #'   given to the layout, as in `layout_shape(state)`.
 #' @param gap The width of the gap between groups, as a fraction of the
@@ -139,17 +138,13 @@ layout_regions <- function(object) {
 # The result of a layout (see the Custom layouts section of ?layouts), which
 # every built-in layout builds here: the hexagon of each region (tile), the
 # groups of regions (a data frame of levels, outermost first, or NULL), the
-# width of the hexagons (cellsize), the landmass of each region, and
-# optionally the point each region was placed from and a function that warps
-# geometries like the map (warp), both used by repair_groups().
-layout_result <- function(tile, groups, cellsize, landmass, point = NULL,
-                          warp = NULL) {
-  list(tile = tile, groups = groups, cellsize = cellsize, landmass = landmass,
-       point = point, warp = warp)
+# width of the hexagons (cellsize) and the landmass of each region.
+layout_result <- function(tile, groups, cellsize, landmass) {
+  list(tile = tile, groups = groups, cellsize = cellsize, landmass = landmass)
 }
 
 # Checks the result of a layout, which must be a list with the elements of
-# layout_result(), and completes its optional elements
+# layout_result()
 #' @importFrom sf st_crs
 as_layout_result <- function(result, regions) {
   n <- length(regions$geometry)
@@ -205,16 +200,7 @@ as_layout_result <- function(result, regions) {
     stop("The `landmass` of a layout must give the landmass of each region, ",
          "as a vector without missing values.", call. = FALSE)
   }
-  point <- result$point
-  if (!is.null(point) && (!is.numeric(point) || !is.matrix(point) ||
-                          nrow(point) != n || ncol(point) != 2)) {
-    stop("The `point` of a layout must be `NULL` or a matrix with a row for ",
-         "each region and two columns.", call. = FALSE)
-  }
-  if (!is.null(result$warp) && !is.function(result$warp)) {
-    stop("The `warp` of a layout must be `NULL` or a function.", call. = FALSE)
-  }
-  layout_result(tile, groups, cellsize, landmass, point, result$warp)
+  layout_result(tile, groups, cellsize, landmass)
 }
 
 # Projects longitude/latitude objects to an equal-area CRS centred on the data

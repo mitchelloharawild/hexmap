@@ -1,7 +1,7 @@
 election <- sf::st_transform(aus_election_2025, 3577)
 
 test_that("layout functions passed without calling them are detected", {
-  expect_error(layout_repair(layout_compact), "Did you mean `layout_compact\\(\\)`")
+  expect_error(hexmap(election, layout_compact), "Did you mean `layout_compact\\(\\)`")
   expect_error(check_layout(layout_shape), "Did you mean `layout_shape\\(\\)`")
   expect_error(check_layout(hexmap::layout_slice), "Did you mean `layout_slice\\(\\)`")
   layout <- layout_diffusion
@@ -13,7 +13,7 @@ test_that("layout functions passed without calling them are detected", {
 
 test_that("layout functions and custom layouts pass check_layout()", {
   for (layout in list(layout_shape(), layout_diffusion(), layout_compact(),
-                      layout_slice(), layout_repair(layout_compact()))) {
+                      layout_slice())) {
     expect_silent(check_layout(layout))
   }
   expect_silent(check_layout(function(regions) NULL))
@@ -22,15 +22,19 @@ test_that("layout functions and custom layouts pass check_layout()", {
 })
 
 test_that("layout arguments use the shared names", {
+  repair <- c("iterations", "border")
+  island <- c("island_gap", "island_spacing")
   expect_named(formals(layout_diffusion),
-               c("group", "cartogram", "resolution", "proximity", "island_gap",
-                 "island_spacing"))
-  expect_named(formals(layout_shape),
-               c("group", "shape", "resolution", "iterations", "island_gap", "island_spacing"))
-  expect_named(formals(layout_repair), c("layout", "iterations", "border"))
+               c("group", "cartogram", "resolution", "proximity", repair, island))
+  expect_named(formals(layout_shape), c("group", "shape", "resolution", repair, island))
   expect_named(formals(hexmap), c("object", "layout", "gap", "crs"))
-  expect_named(formals(layout_compact), c("group", "anchor", "island_gap", "island_spacing"))
-  expect_named(formals(layout_slice), c("group", "tree", "anchor", "island_gap", "island_spacing"))
+  expect_named(formals(layout_compact), c("group", "anchor", repair, island))
+  expect_named(formals(layout_slice), c("group", "tree", "anchor", repair, island))
+  # Shared arguments have the same default in every layout
+  for (layout in list(layout_shape, layout_diffusion, layout_compact, layout_slice)) {
+    expect_equal(formals(layout)[c(repair, island)],
+                 formals(layout_shape)[c(repair, island)])
+  }
   expect_error(layout_diffusion(alpha = 0.5), "unused argument")
   expect_error(layout_shape(blend = 0.5), "unused argument")
 })
@@ -39,7 +43,10 @@ test_that("layout arguments are validated when the layout is created", {
   expect_error(layout_diffusion(cartogram = -0.1), "`cartogram` must be a number between 0 and 1")
   expect_error(layout_shape(shape = 1.5), "`shape` must be a number between 0 and 1")
   expect_error(layout_shape(resolution = 8), "`resolution`")
-  expect_error(layout_repair(layout_compact(), iterations = -1), "`iterations`")
+  for (layout in list(layout_shape, layout_diffusion, layout_compact, layout_slice)) {
+    expect_error(layout(iterations = -1), "`iterations` must be a number")
+    expect_error(layout(border = -1), "`border` must be a number")
+  }
   expect_error(layout_compact(anchor = c(x = 1, y = 2)), "`anchor` must be an sf object of points")
   expect_error(layout_slice(anchor = data.frame(group = "ACT", x = "a", y = 1)),
                "`x` and `y` must be numbers")

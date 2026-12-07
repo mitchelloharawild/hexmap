@@ -25,7 +25,6 @@ reference:
   - layout_diffusion
   - layout_compact
   - layout_slice
-  - layout_repair
 - title: Data
   contents:
   - aus_election_2025

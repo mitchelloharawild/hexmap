@@ -70,7 +70,7 @@ state_map(shaped, "layout_shape() (the default)") +
 * **`layout_shape()`**, the default, places the groups first and then the regions within each group. Each group keeps its own shape, in the right direction from its neighbours, at the expense of the outline of the whole map. It is the slowest layout.
 * **`layout_diffusion()`** stretches and squeezes the whole map, like a rubber sheet, until each group has the space it needs. It keeps more of the outline of the map than `layout_shape()`, but bends the shapes of groups more, and places regions within groups less accurately. It is usually faster than `layout_shape()`, by up to twice.
 * **`layout_compact()`** draws each group as a round block of hexagons, packed together like a hand drawn election map. Blocks are easy to compare, but the shape of each group and the outline of the map are lost, and neighbouring blocks don't always touch where the groups do. It is the fastest layout.
-* **`layout_slice()`** cuts a rectangle into a piece for each group, so groups are separated by straight lines. Every landmass becomes a rectangle, losing features such as Cape York and the Great Australian Bight, and groups lose their shapes as much as in the compact layout. It is nearly as fast as `layout_compact()`.
+* **`layout_slice()`** cuts a rectangle into a piece for each group, separated by straight lines that are then bent so that groups touch as on the map. Every landmass becomes a rectangle, losing features such as Cape York and the Great Australian Bight, and groups lose their shapes as much as in the compact layout. It is nearly as fast as `layout_compact()`.
 
 ## Outline and shape
 
@@ -97,21 +97,21 @@ To keep even more of the outline, `layout_diffusion(cartogram = 0)` squeezes the
 
 ## Position of each group
 
-Both `layout_shape()` and `layout_diffusion()` keep each group in the right direction from the others, with `layout_shape()` slightly more accurate on most maps. The compact layout is the least accurate, as round blocks have to be pushed apart to fit together. They differ in which groups touch. On this map, `layout_shape()` makes every state touch exactly the states it borders. The diffusion layout lets the ACT touch Victoria, and the compact layout gets five pairs of states wrong: the ACT touches South Australia and Victoria, Western Australia touches Queensland and Victoria, and New South Wales and Victoria don't touch.
+Both `layout_shape()` and `layout_diffusion()` keep each group in the right direction from the others, with `layout_shape()` slightly more accurate on most maps. The compact layout is the least accurate, as round blocks have to be pushed apart to fit together.
 
-`layout_repair()` takes any layout and swaps hexagons across the borders between groups until groups touch as they do on the map. It fixes the ACT in the diffusion layout, and three of the five mistakes in the compact layout:
+After placing the groups, every layout repairs the borders between them: it swaps hexagons across the borders until groups touch as they do on the map. `iterations` sets how hard it tries, and `iterations = 0` turns the repair off, which shows what it fixes. Without repair, the compact layout gets five pairs of states wrong: the ACT touches South Australia and Victoria, Western Australia touches Queensland and Victoria, and New South Wales and Victoria don't touch. Repair fixes four of them:
 
 ```{r repair}
-repaired <- hexmap(election, layout_repair(layout_compact(state)))
+unrepaired <- hexmap(election, layout_compact(state, iterations = 0))
 ```
 
 ```{r repair-map, echo = FALSE}
-state_map(compact, "layout_compact()") +
-  state_map(repaired, "layout_repair(layout_compact())") +
+state_map(unrepaired, "layout_compact(iterations = 0)") +
+  state_map(compact, "layout_compact()") +
   plot_layout(guides = "collect")
 ```
 
-Repairing only swaps hexagons along the borders between groups, keeping the hexagons of the layout, so it can't move whole blocks: Western Australia still reaches across to touch Queensland and Victoria. `layout_shape()` makes the same swaps as it places the groups, so it doesn't need repairing.
+Repair only swaps hexagons along the borders between groups, keeping the hexagons of the layout, so it can't move whole blocks: Western Australia still reaches across to touch Queensland. On this map, the other layouts make every state touch exactly the states it borders, though without repair, the ACT touches Victoria in both the diffusion and slice layouts. Repair bends the straight borders of `layout_slice()`, so use `layout_slice(iterations = 0)` to keep them straight.
 
 ## Position of regions within groups
 
@@ -169,7 +169,7 @@ to_capital <- st_distance(centre, capitals[match(election$state, capitals$state)
 election$area <- ifelse(as.numeric(to_capital) < 60e3, "Capital city", "Rest of state")
 ```
 
-Every layout keeps the hexagons of each inner group together, within the hexagons of its outer group. `layout_slice()` cuts apart the groups at every level, so all of its borders are straight. The other layouts lay out the states as before, then split each state's hexagons between its inner groups, by where their divisions were placed. The `gap` of `hexmap()` can give a gap for each level, here a wide gap between states and a narrow gap within them:
+Every layout keeps the hexagons of each inner group together, within the hexagons of its outer group. `layout_slice()` cuts apart the groups at every level with straight borders. The other layouts lay out the states as before, then split each state's hexagons between its inner groups, by where their divisions were placed. Every layout then repairs the borders between the inner groups of each state, as it does between states. The `gap` of `hexmap()` can give a gap for each level, here a wide gap between states and a narrow gap within them:
 
 ```{r nested, fig.width = 7, fig.height = 3.5, out.width = "100%"}
 nested <- hexmap(election, layout_shape(c(state, area)), gap = c(0.25, 0.05))
@@ -202,7 +202,7 @@ state_map(islands, "layout_compact(state, island_gap = 0.1)") +
   plot_layout(guides = "collect")
 ```
 
-Each layout places the landmasses in its own way: `layout_shape()` and `layout_diffusion()` grow the hexagons of each landmass over its warped shape, `layout_compact()` packs the blocks of each landmass separately, and `layout_slice()` draws each landmass as its own rectangle. `layout_repair()` keeps the landmasses of the layout it repairs. Use `island_gap = Inf` to tile all land together.
+Each layout places the landmasses in its own way: `layout_shape()` and `layout_diffusion()` grow the hexagons of each landmass over its warped shape, `layout_compact()` packs the blocks of each landmass separately, and `layout_slice()` draws each landmass as its own rectangle. Repairing the borders never moves hexagons between landmasses. Use `island_gap = Inf` to tile all land together.
 
 ## Which to choose
 
@@ -217,4 +217,4 @@ The table summarises how the layouts compare across five maps: Australian electo
 
 * Use `layout_shape()`, the default, when the groups should be recognisable and in the right places, such as states on an election map.
 * Use `layout_diffusion()` when the outline of the whole map matters more than the shape of each group, or for a faster layout.
-* Use `layout_compact()` or `layout_slice()` for a stylised map, where the groups are easy to compare but don't need to look like themselves. Wrap them in `layout_repair()` so that groups touch as they do on the map.
+* Use `layout_compact()` or `layout_slice()` for a stylised map, where the groups are easy to compare but don't need to look like themselves. Use `layout_slice(iterations = 0)` to keep the straight borders between groups.

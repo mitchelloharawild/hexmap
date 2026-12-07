@@ -23,7 +23,7 @@ tasmania_steps <- function(hex) {
 
 test_that("every layout gives each region a distinct hexagon without groups", {
   layouts <- list(layout_shape(), layout_diffusion(), layout_compact(),
-                  layout_slice(), layout_repair(layout_compact()))
+                  layout_slice())
   for (layout in layouts) {
     hex <- hexmap(sf::st_geometry(ced), layout = layout)
     expect_length(hex, nrow(ced))
@@ -81,12 +81,13 @@ centre_of <- function(x) {
 # Each layout, given the names of the columns of groups
 layouts <- list(
   function(g) layout_shape(all_of(g)),
-  function(g) layout_repair(layout_diffusion(all_of(g))),
+  function(g) layout_diffusion(all_of(g)),
   function(g) layout_diffusion(all_of(g), cartogram = 0),
-  function(g) layout_diffusion(all_of(g), cartogram = 1),
+  function(g) layout_diffusion(all_of(g), cartogram = 1, iterations = 0),
   function(g) layout_compact(all_of(g)),
-  function(g) layout_repair(layout_compact(all_of(g))),
-  function(g) layout_slice(all_of(g))
+  function(g) layout_compact(all_of(g), iterations = 0),
+  function(g) layout_slice(all_of(g)),
+  function(g) layout_slice(all_of(g), iterations = 0)
 )
 
 # The pairs of states whose tiles touch
@@ -101,19 +102,31 @@ borders <- c("ACT-NSW", "NSW-QLD", "NSW-SA", "NSW-VIC", "NT-QLD", "NT-SA", "NT-W
              "QLD-SA", "SA-VIC", "SA-WA")
 
 test_that("the diffusion layout keeps the borders between states", {
-  hex <- hexmap(ced, layout_repair(layout_diffusion(state)), gap = 0)
+  hex <- hexmap(ced, layout_diffusion(state), gap = 0)
   expect_equal(touching(hex), borders)
   # Without repair, the borders are close but not exact
-  hex <- hexmap(ced, layout_diffusion(state), gap = 0)
+  hex <- hexmap(ced, layout_diffusion(state, iterations = 0), gap = 0)
   expect_gte(length(intersect(touching(hex), borders)), length(borders) - 1)
 })
 
-test_that("layout_repair() fixes the borders of other layouts", {
-  hex <- hexmap(ced, layout_repair(layout_compact(state)), gap = 0)
+test_that("border repair fixes the borders of compact blocks", {
+  wrong <- function(hex) {
+    length(setdiff(touching(hex), borders)) + length(setdiff(borders, touching(hex)))
+  }
+  hex <- hexmap(ced, layout_compact(state), gap = 0)
   expect_true(all(borders %in% touching(hex)))
+  unrepaired <- hexmap(ced, layout_compact(state, iterations = 0), gap = 0)
+  expect_lt(wrong(hex), wrong(unrepaired))
   # Repair keeps the hexagons of the layout
-  compact <- hexmap(ced, layout_compact(state), gap = 0)
-  expect_setequal(sf::st_geometry(hex), sf::st_geometry(compact))
+  expect_setequal(sf::st_geometry(hex), sf::st_geometry(unrepaired))
+})
+
+test_that("border repair bends the straight borders of slices", {
+  hex <- hexmap(ced, layout_slice(state), gap = 0)
+  straight <- hexmap(ced, layout_slice(state, iterations = 0), gap = 0)
+  expect_setequal(sf::st_geometry(hex), sf::st_geometry(straight))
+  expect_false(isTRUE(all.equal(hex, straight)))
+  expect_true(all(group_pieces(hex, hex$state) == 1))
 })
 
 test_that("the default shape layout keeps borders, and the ACT inside NSW", {
@@ -145,8 +158,8 @@ border_kept <- function(hex) {
 }
 
 test_that("border keeps regions on the borders between states", {
-  hex <- hexmap(ced, layout_repair(layout_diffusion(state)), gap = 0)
-  kept <- hexmap(ced, layout_repair(layout_diffusion(state), border = 2), gap = 0)
+  hex <- hexmap(ced, layout_diffusion(state), gap = 0)
+  kept <- hexmap(ced, layout_diffusion(state, border = 2), gap = 0)
   # Only the placement within each state changes
   for (s in unique(ced$state)) {
     expect_setequal(sf::st_geometry(kept)[kept$state == s], sf::st_geometry(hex)[hex$state == s])
@@ -283,9 +296,8 @@ test_that("inputs are validated", {
   expect_error(slice(list(unique(ced$state), "WA")), "more than once: WA")
   expect_error(layout_diffusion(cartogram = 2), "between 0 and 1")
   expect_error(layout_shape(shape = 2), "between 0 and 1")
-  expect_error(layout_repair(layout_compact(), border = -1), "`border`")
+  expect_error(layout_compact(border = -1), "`border`")
   expect_error(layout_diffusion(proximity = -1), "`proximity`")
-  expect_error(layout_repair("compact"), "`layout` must be a layout function")
   expect_error(hexmap(ced, layout = "compact"), "layout function")
 })
 
@@ -445,7 +457,8 @@ test_that("anchor moves outer and inner groups", {
   # The northern half of NSW anchored south of NSW
   anchor <- data.frame(state = "NSW", half = "north", x = nsw[1], y = nsw[2] - 5e5)
   for (layout in list(layout_compact, layout_slice)) {
-    hex <- hexmap(ced, layout(c(state, half), anchor = anchor), gap = 0)
+    # Without border repair, which would move it back towards QLD
+    hex <- hexmap(ced, layout(c(state, half), anchor = anchor, iterations = 0), gap = 0)
     nsw_hex <- hex[hex$state == "NSW", ]
     y <- sf::st_coordinates(sf::st_centroid(sf::st_geometry(nsw_hex)))[, 2]
     expect_lt(mean(y[nsw_hex$half == "north"]), mean(y[nsw_hex$half == "south"]))
@@ -533,9 +546,9 @@ test_that("every layout returns the standard result", {
   regions <- layout_regions(ced)
   for (layout in list(layout_shape(c(state, half)), layout_diffusion(state),
                       layout_compact(state), layout_slice(c(state, half)),
-                      layout_repair(layout_compact(state)), layout_compact())) {
+                      layout_compact())) {
     result <- layout(regions)
-    expect_named(result, c("tile", "groups", "cellsize", "landmass", "point", "warp"))
+    expect_named(result, c("tile", "groups", "cellsize", "landmass"))
     expect_identical(as_layout_result(result, regions), result)
     # The hexagons are cellsize wide
     area <- as.numeric(sf::st_area(result$tile))
@@ -545,10 +558,6 @@ test_that("every layout returns the standard result", {
   }
   expect_null(layout_compact()(regions)$groups)
   expect_named(layout_slice(c(state, half))(regions)$groups, c("state", "half"))
-  # Layouts that warp the map give the points regions were placed from
-  result <- layout_diffusion(state)(regions)
-  expect_equal(dim(result$point), c(nrow(ced), 2))
-  expect_true(is.function(result$warp))
 })
 
 test_that("custom layouts return a list with the hexagons, groups, cellsize and landmasses", {
@@ -559,14 +568,13 @@ test_that("custom layouts return a list with the hexagons, groups, cellsize and 
          landmass = result$landmass)
   }
   expect_equal(hexmap(ced, plain), hexmap(ced, compact, gap = 0))
-  # Groups returned by the layout are separated by gaps and can be repaired
+  # Groups returned by the layout are separated by gaps
   grouped <- function(regions) {
     result <- plain(regions)
     result$groups <- regions$data["state"]
     result
   }
   expect_equal(hexmap(ced, grouped), hexmap(ced, compact))
-  expect_equal(hexmap(ced, layout_repair(grouped)), hexmap(ced, layout_repair(compact)))
 
   # The example of a custom layout in ?layouts
   layout_row <- function(regions) {
@@ -619,11 +627,7 @@ test_that("the results of custom layouts are validated", {
   expect_error(hexmap(ced, replace("cellsize", -1)), "`cellsize` of a layout")
   expect_error(hexmap(ced, replace("cellsize", c(1, 2))), "`cellsize` of a layout")
   expect_error(hexmap(ced, replace("landmass", 1)), "`landmass` of a layout")
-  expect_error(hexmap(ced, replace("point", matrix(0, 2, 2))), "`point` of a layout")
-  expect_error(hexmap(ced, replace("warp", 1)), "`warp` of a layout")
-  # Optional elements can be left out
-  expect_equal(hexmap(ced, function(regions) layout_compact(state)(regions)[1:4]),
-               hexmap(ced, layout_compact(state)))
+  expect_error(hexmap(ced, replace("point", matrix(0, 2, 2))), "unknown elements: `point`")
 })
 
 
@@ -649,12 +653,15 @@ test_that("every layout tiles landmasses by island_gap, island_spacing apart", {
   }
 })
 
-test_that("layout_repair() uses the landmasses of the layout it repairs", {
-  regions <- layout_regions(ced)
-  joined <- layout_repair(layout_compact(state, island_gap = Inf))(regions)
-  expect_equal(unique(joined$landmass), 1)
-  apart <- layout_repair(layout_compact(state))(regions)
-  expect_equal(apart$landmass, layout_compact(state)(regions)$landmass)
+test_that("border repair keeps the hexagons of each landmass", {
+  # Without spacing, the hexagons of Tasmania can touch those of the mainland,
+  # but groups only swap hexagons with groups on the same landmass
+  tas <- ced$state == "TAS"
+  for (layout in list(layout_shape, layout_compact, layout_slice)) {
+    hex <- hexmap(ced, layout(band, island_spacing = 0), gap = 0)
+    unrepaired <- hexmap(ced, layout(band, island_spacing = 0, iterations = 0), gap = 0)
+    expect_setequal(sf::st_geometry(hex)[tas], sf::st_geometry(unrepaired)[tas])
+  }
 })
 
 test_that("custom layouts can use the landmasses of the built-in layouts", {

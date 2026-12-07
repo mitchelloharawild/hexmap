@@ -22,9 +22,10 @@ regions within each group, so that each group keeps its own shape.
 more of the outline of the map.
 \item \code{\link[=layout_compact]{layout_compact()}} draws each group as a compact block of hexagons.
 \item \code{\link[=layout_slice]{layout_slice()}} cuts the map into groups with straight borders.
-\item \code{\link[=layout_repair]{layout_repair()}} adjusts the borders of any other layout, so that
-groups touch where they share a border on the map.
 }
+
+Every layout then adjusts the borders between groups, so that groups touch
+where they share a border on the map (see the Border repair section).
 
 Without groups, all regions form a single group, which every layout keeps
 close to the outline of the map, except \code{\link[=layout_compact]{layout_compact()}}, which draws it
@@ -48,13 +49,13 @@ Selecting several columns gives nested groups, outermost first, such as
 their outer groups, so a region named "North" in two states is two groups.
 The hexagons of each group are contiguous at every level, and each inner
 group is kept within the hexagons of its outer group. \code{\link[=layout_slice]{layout_slice()}}
-cuts apart the groups at every level, so all borders are straight. The
-other layouts lay out the outermost groups, then split the hexagons of
-each group between its inner groups by where their regions were placed
-(and \code{\link[=layout_shape]{layout_shape()}} then adjusts the borders between inner groups,
-as for outer groups). The \code{gap} of \code{\link[=hexmap]{hexmap()}} can give a gap for each
-level, such as \code{gap = c(0.2, 0.05)}, and a border between outer groups
-takes the largest gap of any level it separates.
+cuts apart the groups at every level, with straight borders. The other
+layouts lay out the outermost groups, then split the hexagons of each group
+between its inner groups by where their regions were placed. Every layout
+then repairs the borders at each level in turn (see the Border repair
+section). The \code{gap} of \code{\link[=hexmap]{hexmap()}} can give a gap for each level, such as
+\code{gap = c(0.2, 0.05)}, and a border between outer groups takes the largest
+gap of any level it separates.
 }
 
 \section{Anchors}{
@@ -88,6 +89,36 @@ side of its outer group's hexagons. For example, with \code{layout_compact(c(sta
 anchors the ACT off the coast of NSW, placing it on the east side of NSW,
 and anchors the city divisions of NSW in its south, placing them on the
 south side of the hexagons of NSW. Each group can be anchored once.
+
+Anchors place the groups before their borders are repaired (see the
+Border repair section), and repair makes groups touch as they do on the
+map, so it can move an anchored group back towards its neighbours on the
+map. Use \code{iterations = 0} to keep the groups as anchored.
+}
+
+\section{Border repair}{
+
+After placing the groups, every layout repairs the borders between them,
+so that groups touch where they share a border on the map, and don't touch
+where they don't. Pairs of hexagons are swapped across the borders between
+groups (by simulated annealing), which keeps the hexagons of the layout,
+the number of hexagons of each group, and each group's hexagons contiguous
+and compact. Groups only swap hexagons with groups on the same landmass,
+and inner groups only with groups of the same outer group, so the borders
+are repaired at each level of nested groups in turn, outermost first.
+Regions of groups whose hexagons changed are then placed again on their
+group's hexagons.
+
+\code{iterations} is the number of swaps tried per region at each level: more
+are slower, but more likely to make every group touch as on the map, and
+\code{iterations = 0} skips the repair (keeping the straight borders of
+\code{\link[=layout_slice]{layout_slice()}}, for example). Repair can't move whole groups, so groups
+that are placed far apart stay apart.
+
+With \code{border}, the regions of every group are then placed on its hexagons
+keeping their distances to borders as well as their positions: regions
+near the coast or another group stay near it, and regions away from
+borders stay away from them.
 }
 
 \section{Arguments shared by layouts}{
@@ -95,22 +126,20 @@ south side of the hexagons of NSW. Each group can be anchored once.
 An argument has the same name, meaning and default in every layout that
 takes it:
 \itemize{
-\item \code{group} (every layout except \code{\link[=layout_repair]{layout_repair()}}, which uses the groups of
-the layout it repairs) is the groups of regions to keep together.
-\item \code{island_gap} (every layout except \code{\link[=layout_repair]{layout_repair()}}, which uses the
-landmasses of the layout it repairs) is the distance on the map, in
-hexagon widths, beyond which landmasses are tiled separately, with one
-hexagon for each of their regions. \code{Inf} tiles all land together. See
-the Islands section.
-\item \code{island_spacing} (every layout except \code{\link[=layout_repair]{layout_repair()}}) is the least
-number of empty hexagons between the hexagons of different landmasses.
+\item \code{group} (every layout) is the groups of regions to keep together.
+\item \code{iterations} (every layout) is the number of hexagon swaps tried per
+region, at each level of groups, when repairing the borders between
+groups. See the Border repair section.
+\item \code{border} (every layout) is how much to keep each region's distances to
+borders when placing it. See the Border repair section.
+\item \code{island_gap} (every layout) is the distance on the map, in hexagon
+widths, beyond which landmasses are tiled separately, with one hexagon
+for each of their regions. \code{Inf} tiles all land together. See the
+Islands section.
+\item \code{island_spacing} (every layout) is the least number of empty hexagons
+between the hexagons of different landmasses.
 \item \code{resolution} (\code{\link[=layout_shape]{layout_shape()}}, \code{\link[=layout_diffusion]{layout_diffusion()}}) is the size of
 the grid used to find the diffusion cartogram.
-\item \code{iterations} (\code{\link[=layout_shape]{layout_shape()}}, \code{\link[=layout_repair]{layout_repair()}}) is the number of
-hexagon swaps tried per region when adjusting the borders between groups.
-\code{\link[=layout_shape]{layout_shape()}} already adjusts the borders of its groups, so
-\code{layout_repair(layout_shape())} only adds more swaps: increase the
-\code{iterations} of \code{\link[=layout_shape]{layout_shape()}} instead.
 \item \code{anchor} (\code{\link[=layout_compact]{layout_compact()}}, \code{\link[=layout_slice]{layout_slice()}}) moves where groups are
 placed relative to each other. See the Anchors section.
 }
@@ -160,29 +189,21 @@ Every layout returns a list with these elements, which \code{\link[=hexmap]{hexm
 of \code{regions$geometry}, in the order of the regions.
 \item \code{groups}: the groups of regions, as a data frame with one row for each
 region and a column for each level of groups (outermost first), or
-\code{NULL} without groups. \code{\link[=hexmap]{hexmap()}} cuts gaps between them, and
-\code{\link[=layout_repair]{layout_repair()}} repairs them. Each group's hexagons should be
-contiguous on each landmass.
+\code{NULL} without groups. \code{\link[=hexmap]{hexmap()}} cuts gaps between them. Each group's
+hexagons should be contiguous on each landmass.
 \item \code{cellsize}: the width of the hexagons (the distance between the centres
 of neighbouring hexagons), which sets the size of the gaps between
 groups. It is \code{regions$cellsize} unless the layout resizes the hexagons.
 \item \code{landmass}: the landmass of each region, as a vector with one value for
 each region, such as \code{regions$landmasses(0.5)$landmass}, or \code{rep(1, n)}
-for a layout that tiles all land together. \code{\link[=layout_repair]{layout_repair()}} only swaps
-hexagons between groups on the same landmass.
-\item \code{point} (optional): a matrix with a row for each region and two
-columns, giving the position (in the coordinates of the hexagons) that
-the region was placed from. \code{\link[=layout_repair]{layout_repair()}} places regions nearest to
-these positions, or else to the hexagons they had.
-\item \code{warp} (optional): a function that warps geometries as the layout warped
-the map, which \code{layout_repair(border = )} uses to measure the distances
-of regions to borders.
+for a layout that tiles all land together.
 }
 
-Any other result is an error, including the hexagons alone as an \code{sfc},
-which can't give the width of the hexagons or their landmasses. For
-example, this layout places the regions of each state in a row of
-hexagons, from west to east:
+\code{\link[=hexmap]{hexmap()}} uses the hexagons as they are, so a custom layout's borders
+are not repaired. Any other result is an error, including the hexagons
+alone as an \code{sfc}, which can't give the width of the hexagons or their
+landmasses. For example, this layout places the regions of each state in a
+row of hexagons, from west to east:
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{layout_row <- function(regions) \{
   size <- regions$cellsize

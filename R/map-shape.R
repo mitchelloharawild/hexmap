@@ -7,10 +7,10 @@
 # number of regions, nearest to a mix of the warped piece and its scaled
 # copy, which is moved towards the piece's hexagons over a few rounds. Pieces
 # with little coast are kept off the edge of the hexagons, and the borders
-# between pieces are then adjusted (by simulated annealing) so that pieces
-# touch where they share a border on the map. Within each piece, regions are
-# placed by the transform that matches the spread of the piece on the map to
-# the spread of its hexagons, mixed with the warp.
+# between pieces are then adjusted (by anneal_borders(), with the weights
+# repair) so that pieces touch where they share a border on the map. Within
+# each piece, regions are placed by the transform that matches the spread of
+# the piece on the map to the spread of its hexagons, mixed with the warp.
 #
 # Returns the tile of each region, the width of the hexagons (cellsize), the
 # points that regions were allocated from (point) and the warp (warp), both
@@ -20,7 +20,8 @@
 #' @importFrom sf st_length st_make_grid st_make_valid st_point_on_surface st_union
 shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
                         resolution = 256, iterations = 30 * length(geometry),
-                        spacing = 1, weight = c(copy = 0.6, coast = 8)) {
+                        spacing = 1, weight = c(copy = 0.6, coast = 8),
+                        repair = repair_weight()) {
   n_region <- length(geometry)
   id <- as.integer(factor(group, exclude = NULL))
   group_shape <- do.call(c, lapply(split(geometry, id), st_union))
@@ -103,7 +104,11 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
                         size - st_coordinates(st_centroid(scaled))[, 1:2, drop = FALSE])
     scaled <- place(at)
   }
-  label <- anneal_pieces(label, cost, neighbour, adjacent, xy / cellsize, iterations)
+  # Adjust the borders so that pieces touch as on the map, keeping each piece
+  # near its shapes (by its cost) in place of keeping it compact and in place
+  label <- anneal_borders(label, adjacent, xy / cellsize, neighbour, iterations,
+                          repair, swappable = outer(piece_land, piece_land, "=="),
+                          cost = cost)
 
   # Place the regions of each piece on its hexagons
   point <- st_coordinates(st_point_on_surface(geometry))
@@ -228,67 +233,6 @@ coast_share <- function(shape, land, tolerance) {
 signed_distance <- function(point, shape) {
   d <- matrix(as.numeric(st_distance(point, st_boundary(shape))), ncol = length(shape))
   ifelse(st_intersects(point, shape, sparse = FALSE), -d, d)
-}
-
-# Swaps hexagons in pairs across the borders between pieces (by simulated
-# annealing), keeping the number of hexagons of each piece and its
-# contiguity, to minimise the cost of each hexagon's piece plus 20 times the
-# contacts that are wrong. Pieces that touch but shouldn't count once, and
-# again for each hexagon edge between them, so that contacts can be undone
-# gradually; missing contacts count by how far apart the pieces are.
-anneal_pieces <- function(label, cost, neighbour, adjacent, xy, iterations) {
-  n_piece <- ncol(cost)
-  edge <- cbind(rep(seq_along(adjacent), lengths(adjacent)), unlist(adjacent))
-  edge <- edge[edge[, 1] < edge[, 2], , drop = FALSE]
-  total <- function(label) {
-    a <- label[edge[, 1]]
-    b <- label[edge[, 2]]
-    cut <- a != b
-    touch <- matrix(FALSE, n_piece, n_piece)
-    touch[cbind(c(a[cut], b[cut]), c(b[cut], a[cut]))] <- TRUE
-    wrong <- sum(touch & !neighbour) / 2 + sum(cut & !neighbour[cbind(a, b)]) / 2
-    for (p in which(neighbour & !touch & upper.tri(touch))) {
-      pq <- arrayInd(p, dim(touch))
-      from <- xy[label == pq[1], , drop = FALSE]
-      to <- xy[label == pq[2], , drop = FALSE]
-      wrong <- wrong + sqrt(min(outer(from[, 1], to[, 1], "-")^2 +
-                                  outer(from[, 2], to[, 2], "-")^2))
-    }
-    sum(cost[cbind(seq_along(label), label)]) + 20 * wrong
-  }
-  pieces <- function(label, p) max(0L, connected_components(adjacent, which(label == p)))
-
-  # A fixed seed, without changing the user's random numbers
-  with_seed(1, {
-    current <- total(label)
-    best <- label
-    lowest <- current
-    for (iter in seq_len(if (n_piece > 1) iterations else 0)) {
-      temperature <- 5 * (1 - iter / iterations) + 0.01
-      i <- sample.int(length(label), 1)
-      across <- adjacent[[i]][label[adjacent[[i]]] != label[i]]
-      if (!length(across)) next
-      a <- label[i]
-      b <- label[across[sample.int(length(across), 1)]]
-      candidate <- which(label == b)
-      candidate <- candidate[vapply(adjacent[candidate], function(k) any(label[k] == a),
-                                    logical(1))]
-      j <- candidate[sample.int(length(candidate), 1)]
-      swapped <- label
-      swapped[c(i, j)] <- c(b, a)
-      proposed <- total(swapped)
-      if (proposed <= current || stats::runif(1) < exp((current - proposed) / temperature)) {
-        if (pieces(swapped, a) > 1 || pieces(swapped, b) > 1) next
-        label <- swapped
-        current <- proposed
-        if (current < lowest) {
-          best <- label
-          lowest <- current
-        }
-      }
-    }
-    best
-  })
 }
 
 # Fills the dents and holes of a set of hexagons (those filled by growing and

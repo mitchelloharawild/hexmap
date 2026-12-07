@@ -79,16 +79,13 @@ level_gap <- function(gap, groups) {
 
 # Completes the result of a layout (see layout_result()) that placed only
 # the outermost groups: the hexagons of each group are split between its
-# inner groups, level by level, and (with iterations) the borders between
-# inner groups are repaired.
-nest_result <- function(result, regions, iterations = 0) {
+# inner groups, level by level, nearest to the points regions were placed
+# from (point, see nest_tiles()).
+nest_result <- function(result, point = NULL) {
   groups <- result$groups
   if (is.null(groups) || ncol(groups) < 2) return(result)
   result$tile <- nest_tiles(result$tile, groups, result$landmass, result$cellsize,
-                            result$point, from = 2)
-  if (iterations > 0) {
-    result <- repair_levels(result, regions, from = 2, iterations = iterations)
-  }
+                            point, from = 2)
   result
 }
 
@@ -125,25 +122,35 @@ nest_tiles <- function(tile, groups, landmass, cellsize, point = NULL, from = 2)
 }
 
 # Repairs the borders between groups of the result of a layout at each level
-# from `from` inwards (see repair_groups()), on the layout's landmasses.
-# Inner groups only swap hexagons with groups of the same outer group, and
-# are split again within any outer group that changed.
-repair_levels <- function(result, regions, from = 1, iterations = 30, border = 0) {
+# from `from` inwards (see repair_groups()), on the layout's landmasses, with
+# iterations swaps per region at each level. Inner groups only swap hexagons
+# with groups of the same outer group, and are split again within any outer
+# group that changed. With a border weight, the regions of the innermost
+# groups are then placed keeping their distances to borders, even if no
+# level is repaired. point and warp are the points regions were placed from
+# and the warp of the map, if the layout has them (see repair_groups()).
+repair_levels <- function(result, regions, from = 1, iterations = 30, border = 0,
+                          weight = repair_weight(), point = NULL, warp = NULL) {
   groups <- result$groups
   n_level <- if (is.null(groups)) 1 else ncol(groups)
   landmass <- result$landmass
   n <- length(regions$geometry)
-  for (k in seq(from, n_level)) {
+  levels <- seq_len(n_level)[seq_len(n_level) >= from]
+  if (!length(levels) && border > 0) {
+    levels <- n_level
+    iterations <- 0
+  }
+  for (k in levels) {
     key <- if (is.null(groups)) rep(1L, n) else nest_key(groups, k)
     parent <- if (k > 1) nest_key(groups, k - 1)
     result$tile <- repair_groups(result$tile, regions$geometry, key, landmass,
                                  result$cellsize, iterations = round(iterations * n),
                                  border = if (k == n_level) border else 0,
-                                 point = result$point, warp = result$warp,
+                                 weight = weight, point = point, warp = warp,
                                  parent = parent)
     if (k < n_level) {
       result$tile <- nest_tiles(result$tile, groups, landmass, result$cellsize,
-                                result$point, from = k + 1)
+                                point, from = k + 1)
     }
   }
   result

@@ -9,6 +9,8 @@ layout_diffusion(
   cartogram = 0.75,
   resolution = 256,
   proximity = 0.1,
+  iterations = 30,
+  border = 0,
   island_gap = 0.5,
   island_spacing = 1
 )
@@ -37,6 +39,22 @@ to groups by its squared distance to the group's warped shape plus
 \code{proximity} times its squared distance to the group's nearest region, so
 that a group gives up the hexagons far from its regions (e.g. outback
 rather than near its cities). With 0, only the shapes are used.}
+
+\item{iterations}{The number of swaps of hexagons between groups to try,
+per region and for each level of groups, when repairing the borders
+between groups (from 0 upwards). More iterations are slower, but more
+likely to make every group touch as on the map. With 0, the borders aren't
+repaired. See the Border repair section.}
+
+\item{border}{How much to keep each region's distances to borders (the
+coast and each other group) when placing it, relative to keeping its
+position, from 0 upwards. Distances are measured from each region's
+polygon (on the warped map, for layouts that warp it), in hexagon widths,
+and only up to 3 widths, so only regions near a border are held to it.
+With \code{border = 1}, a region one hexagon further from a border than on the
+map is as bad as a region one hexagon from its position. Larger values
+keep borders at the expense of the order of regions within groups. With
+0, only regions of groups whose hexagons changed are placed again.}
 
 \item{island_gap}{The distance on the map, in hexagon widths, beyond which
 landmasses are tiled separately, from 0 upwards. Use \code{Inf} to tile all
@@ -87,13 +105,13 @@ Selecting several columns gives nested groups, outermost first, such as
 their outer groups, so a region named "North" in two states is two groups.
 The hexagons of each group are contiguous at every level, and each inner
 group is kept within the hexagons of its outer group. \code{\link[=layout_slice]{layout_slice()}}
-cuts apart the groups at every level, so all borders are straight. The
-other layouts lay out the outermost groups, then split the hexagons of
-each group between its inner groups by where their regions were placed
-(and \code{\link[=layout_shape]{layout_shape()}} then adjusts the borders between inner groups,
-as for outer groups). The \code{gap} of \code{\link[=hexmap]{hexmap()}} can give a gap for each
-level, such as \code{gap = c(0.2, 0.05)}, and a border between outer groups
-takes the largest gap of any level it separates.
+cuts apart the groups at every level, with straight borders. The other
+layouts lay out the outermost groups, then split the hexagons of each group
+between its inner groups by where their regions were placed. Every layout
+then repairs the borders at each level in turn (see the Border repair
+section). The \code{gap} of \code{\link[=hexmap]{hexmap()}} can give a gap for each level, such as
+\code{gap = c(0.2, 0.05)}, and a border between outer groups takes the largest
+gap of any level it separates.
 }
 
 \section{Islands}{
@@ -107,6 +125,31 @@ other landmasses, so islands remain distinct from the mainland. A group
 that spans several landmasses has a separate piece of hexagons on each.
 With \code{island_gap = Inf}, all land is tiled together, and \code{island_spacing}
 has no effect. Each layout's page describes how it places the landmasses.
+}
+
+\section{Border repair}{
+
+After placing the groups, every layout repairs the borders between them,
+so that groups touch where they share a border on the map, and don't touch
+where they don't. Pairs of hexagons are swapped across the borders between
+groups (by simulated annealing), which keeps the hexagons of the layout,
+the number of hexagons of each group, and each group's hexagons contiguous
+and compact. Groups only swap hexagons with groups on the same landmass,
+and inner groups only with groups of the same outer group, so the borders
+are repaired at each level of nested groups in turn, outermost first.
+Regions of groups whose hexagons changed are then placed again on their
+group's hexagons.
+
+\code{iterations} is the number of swaps tried per region at each level: more
+are slower, but more likely to make every group touch as on the map, and
+\code{iterations = 0} skips the repair (keeping the straight borders of
+\code{\link[=layout_slice]{layout_slice()}}, for example). Repair can't move whole groups, so groups
+that are placed far apart stay apart.
+
+With \code{border}, the regions of every group are then placed on its hexagons
+keeping their distances to borders as well as their positions: regions
+near the coast or another group stay near it, and regions away from
+borders stay away from them.
 }
 
 \examples{

@@ -13,8 +13,7 @@ columns of the map, so a layout with groups needs an sf object.}
 
 \item{layout}{How the hexagons, and the groups of regions, are arranged,
 as a layout function such as \code{\link[=layout_shape]{layout_shape()}} (the default),
-\code{\link[=layout_diffusion]{layout_diffusion()}}, \code{\link[=layout_compact]{layout_compact()}} or \code{\link[=layout_slice]{layout_slice()}}, optionally
-wrapped in \code{\link[=layout_repair]{layout_repair()}} to fix which groups touch, or a custom
+\code{\link[=layout_diffusion]{layout_diffusion()}}, \code{\link[=layout_compact]{layout_compact()}} or \code{\link[=layout_slice]{layout_slice()}}, or a custom
 layout (see the Custom layouts section of \link{layouts}). The groups are
 given to the layout, as in \code{layout_shape(state)}.}
 
