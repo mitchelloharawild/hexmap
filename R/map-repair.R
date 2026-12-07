@@ -126,39 +126,37 @@ anneal_borders <- function(label, adjacent, xy, neighbour, iterations,
   }
   pieces <- function(label, p) max(0L, connected_components(adjacent, which(label == p)))
 
-  # A fixed seed, without changing the user's random numbers
-  with_seed(1, {
-    current <- total(label)
-    best <- label
-    lowest <- current
-    for (iter in seq_len(iterations)) {
-      temperature <- 5 * (1 - iter / iterations) + 0.01
-      # A hexagon on a border, and a hexagon across it that touches its piece
-      i <- sample.int(length(label), 1)
-      across <- adjacent[[i]][label[adjacent[[i]]] != label[i] &
-                                swappable[label[adjacent[[i]]], label[i]]]
-      if (!length(across)) next
-      a <- label[i]
-      b <- label[across[sample.int(length(across), 1)]]
-      candidate <- which(label == b)
-      candidate <- candidate[vapply(adjacent[candidate], function(k) any(label[k] == a),
-                                    logical(1))]
-      j <- candidate[sample.int(length(candidate), 1)]
-      swapped <- label
-      swapped[c(i, j)] <- c(b, a)
-      if (pieces(swapped, a) > pieces(label, a) || pieces(swapped, b) > pieces(label, b)) next
-      proposed <- total(swapped)
-      if (proposed <= current || stats::runif(1) < exp((current - proposed) / temperature)) {
-        label <- swapped
-        current <- proposed
-        if (current < lowest) {
-          best <- label
-          lowest <- current
-        }
+  # Random swaps, with R's random numbers (set.seed() makes them repeat)
+  current <- total(label)
+  best <- label
+  lowest <- current
+  for (iter in seq_len(iterations)) {
+    temperature <- 5 * (1 - iter / iterations) + 0.01
+    # A hexagon on a border, and a hexagon across it that touches its piece
+    i <- sample.int(length(label), 1)
+    across <- adjacent[[i]][label[adjacent[[i]]] != label[i] &
+                              swappable[label[adjacent[[i]]], label[i]]]
+    if (!length(across)) next
+    a <- label[i]
+    b <- label[across[sample.int(length(across), 1)]]
+    candidate <- which(label == b)
+    candidate <- candidate[vapply(adjacent[candidate], function(k) any(label[k] == a),
+                                  logical(1))]
+    j <- candidate[sample.int(length(candidate), 1)]
+    swapped <- label
+    swapped[c(i, j)] <- c(b, a)
+    if (pieces(swapped, a) > pieces(label, a) || pieces(swapped, b) > pieces(label, b)) next
+    proposed <- total(swapped)
+    if (proposed <= current || stats::runif(1) < exp((current - proposed) / temperature)) {
+      label <- swapped
+      current <- proposed
+      if (current < lowest) {
+        best <- label
+        lowest <- current
       }
     }
-    best
-  })
+  }
+  best
 }
 
 # Returns a function giving the cost of placing regions i on hexagons j (the

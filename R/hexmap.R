@@ -76,7 +76,10 @@
 #' head(election_hex)
 #'
 #' \donttest{
-#' # Keep the divisions of each state together (takes a few seconds)
+#' # Keep the divisions of each state together (takes a few seconds). The
+#' # borders between states are repaired at random, so set a seed to make the
+#' # same map each time.
+#' set.seed(2025)
 #' election_hex <- hexmap(election, layout_shape(state))
 #'
 #' # A wider gap between states

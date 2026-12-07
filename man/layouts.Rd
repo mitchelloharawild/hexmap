@@ -119,6 +119,12 @@ With \code{border}, the regions of every group are then placed on its hexagons
 keeping their distances to borders as well as their positions: regions
 near the coast or another group stay near it, and regions away from
 borders stay away from them.
+
+Border repair is random: the swaps are chosen with R's random number
+generator, so the borders between groups (and the places of the regions
+near them) can differ each time a map is made. Call \code{\link[=set.seed]{set.seed()}} before
+\code{\link[=hexmap]{hexmap()}} to make the same map again. Without groups, or with
+\code{iterations = 0}, layouts don't use random numbers.
 }
 
 \section{Arguments shared by layouts}{

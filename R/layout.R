@@ -106,6 +106,12 @@
 #' near the coast or another group stay near it, and regions away from
 #' borders stay away from them.
 #'
+#' Border repair is random: the swaps are chosen with R's random number
+#' generator, so the borders between groups (and the places of the regions
+#' near them) can differ each time a map is made. Call [set.seed()] before
+#' [hexmap()] to make the same map again. Without groups, or with
+#' `iterations = 0`, layouts don't use random numbers.
+#'
 #' @section Arguments shared by layouts:
 #' An argument has the same name, meaning and default in every layout that
 #' takes it:

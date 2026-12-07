@@ -82,8 +82,9 @@ test_that("groups are evaluated when the layout is used", {
                sum(election$state != "WA"))
   # Columns selected by tidyselect
   cols <- "state"
-  expect_equal(hexmap(election, layout_compact(all_of(cols))), hexmap(election, layout))
-  expect_equal(hexmap(election, layout_compact(starts_with("sta"))), hexmap(election, layout))
+  same <- seeded(hexmap(election, layout))
+  expect_equal(seeded(hexmap(election, layout_compact(all_of(cols)))), same)
+  expect_equal(seeded(hexmap(election, layout_compact(starts_with("sta")))), same)
 })
 
 test_that("the tree of a slice layout names outer groups, which are cut into inner groups", {
@@ -107,10 +108,10 @@ test_that("anchor can be an sf object of points, transformed to the CRS of the h
   anchor <- sf::st_sf(state = "ACT", geometry = point)
   xy <- sf::st_coordinates(sf::st_transform(point, 3577))
   plain <- data.frame(state = "ACT", x = xy[1], y = xy[2])
-  expect_equal(hexmap(election, layout_compact(state, anchor = anchor)),
-               hexmap(election, layout_compact(state, anchor = plain)))
-  expect_equal(hexmap(election, layout_slice(state, anchor = anchor)),
-               hexmap(election, layout_slice(state, anchor = plain)))
+  expect_equal(seeded(hexmap(election, layout_compact(state, anchor = anchor))),
+               seeded(hexmap(election, layout_compact(state, anchor = plain))))
+  expect_equal(seeded(hexmap(election, layout_slice(state, anchor = anchor))),
+               seeded(hexmap(election, layout_slice(state, anchor = plain))))
 
   expect_error(layout_compact(anchor = sf::st_set_crs(anchor, NA)),
                "`anchor` must have a coordinate reference system")

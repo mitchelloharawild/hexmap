@@ -32,10 +32,11 @@ Each layout keeps some things and gives up others:
 * the **position of each group**, so that each group is in the right direction from the others and touches the same groups as on the map;
 * the **position of regions within each group**, so that a state's northern divisions are at the top of its hexagons, and its city divisions stay together.
 
-The examples use the 2025 election results included in hexmap, in the Australian Albers equal-area projection:
+The examples use the 2025 election results included in hexmap, in the Australian Albers equal-area projection. Every layout repairs the borders between groups at random, so a seed is set to make the same maps each time:
 
 ```{r data}
 election <- st_transform(aus_election_2025, 3577)
+set.seed(2025)
 ```
 
 ```{r helpers, include = FALSE}
