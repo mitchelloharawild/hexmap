@@ -11,7 +11,8 @@
 #' @importFrom sf st_area st_coordinates st_make_valid st_point_on_surface
 #' @importFrom sf st_union
 diffusion_tiles <- function(geometry, group, land, cellsize, cartogram = 0.75,
-                            resolution = 256, proximity = 0.1, passes = 3) {
+                            resolution = 256, proximity = 0.1, spacing = 1,
+                            passes = 3) {
   id <- as.integer(factor(group, exclude = NULL))
   shape <- do.call(c, lapply(split(geometry, id), st_union))
   shape <- simplify_polygons(shape, cellsize / 10)
@@ -45,7 +46,7 @@ diffusion_tiles <- function(geometry, group, land, cellsize, cartogram = 0.75,
   }
   point <- warp(st_point_on_surface(geometry))
   n <- tabulate(land$landmass, nbins = length(land_shape))
-  grid <- landmass_grid(land_shape, n, cellsize)
+  grid <- landmass_grid(land_shape, n, cellsize, spacing)
   index <- allocate_tiles(point, grid$tile, group, land$landmass, grid$landmass,
                           warped[id], proximity, cellsize)
   list(tile = grid$tile[index], cellsize = cellsize,

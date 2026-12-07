@@ -19,8 +19,8 @@
 #' @importFrom sf st_coordinates st_crs st_crs<- st_intersection st_is_within_distance
 #' @importFrom sf st_length st_make_grid st_make_valid st_point_on_surface st_union
 shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
-                            resolution = 256, iterations = 30 * length(geometry),
-                            weight = c(copy = 0.6, coast = 8)) {
+                        resolution = 256, iterations = 30 * length(geometry),
+                        spacing = 1, weight = c(copy = 0.6, coast = 8)) {
   n_region <- length(geometry)
   id <- as.integer(factor(group, exclude = NULL))
   group_shape <- do.call(c, lapply(split(geometry, id), st_union))
@@ -55,7 +55,7 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
 
   # Grow each landmass's hexagons on a lattice, nearest to its pieces
   bbox <- st_bbox(c(warped, scaled))
-  bbox[] <- bbox + c(-1, -1, 1, 1) * 4 * cellsize
+  bbox[] <- bbox + c(-1, -1, 1, 1) * (3 + spacing) * cellsize
   lattice <- st_make_grid(st_as_sfc(bbox), cellsize = cellsize, square = FALSE)
   centre <- st_centroid(lattice)
   to_warped <- signed_distance(centre, warped) / cellsize
@@ -68,8 +68,7 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
     k <- piece_land == b
     score <- 0.7 * apply(to_warped[, k, drop = FALSE], 1, min) +
       0.3 * apply(to_scaled[, k, drop = FALSE], 1, min)
-    taken <- owner > 0
-    blocked <- taken | vapply(adjacent, function(i) any(taken[i]), logical(1))
+    blocked <- near_tiles(owner > 0, adjacent, spacing)
     tiles <- grow_tiles(n_land[b], order(score), adjacent, blocked)
     owner[fill_tiles(tiles, score, adjacent, blocked)] <- b
   }

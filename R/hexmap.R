@@ -5,19 +5,20 @@
 #' minimising the total squared displacement of all regions (from where the
 #' layout moves them), so regions keep their relative positions.
 #'
-#' Landmasses that are further apart than `island_gap` hexagon widths are
-#' tiled separately, with one hexagon for each region on that landmass. Their
-#' hexagons are separated by at least one empty hexagon, so islands such as
-#' Tasmania remain distinct from the mainland.
+#' Landmasses that are far apart, such as distant islands, are tiled
+#' separately by the layout, with one hexagon for each region on that
+#' landmass and empty hexagons between landmasses, so that islands remain
+#' distinct. The layout's `island_gap` and `island_spacing` set which
+#' landmasses are separate and how far apart their hexagons are.
 #'
 #' The hexagons are arranged by `layout`, which also sets the groups of
 #' regions (e.g. states) to keep together, such as
 #' `layout_shape(state)`. The hexagons of each group are kept contiguous,
 #' and a gap of `gap` is cut along the borders between groups, so that each
-#' group is visually distinct. Groups are columns of the map, and selecting several
-#' columns nests them, such as `layout_shape(c(state, region))`, to keep
-#' regions together within each state. Groups usually need
-#' a very different area of hexagons than they cover on the map, so the map
+#' group is visually distinct. Groups are columns of the map, and selecting
+#' several columns nests them, such as `layout_shape(c(state, region))`, to
+#' keep regions together within each state. Groups usually need a very
+#' different area of hexagons than they cover on the map, so the map
 #' is distorted to fit them, and each layout distorts it differently. Without
 #' groups, all regions form a single group, so the layout only sets the shape
 #' of the hexagons and where regions are placed within them. See [layouts]
@@ -48,8 +49,6 @@
 #'   make this gap, so they are slightly smaller than other hexagons, and a
 #'   border between outer groups takes the largest gap of any level it
 #'   separates. Without groups, there are no borders to trim.
-#' @param island_gap The distance, in hexagon widths, beyond which landmasses
-#'   are tiled as separate islands. Use `Inf` to tile all land together.
 #' @param crs The projected coordinate reference system to make the hexagons
 #'   in, such as the one the map will be plotted in. `object` is transformed
 #'   to `crs` with [sf::st_transform()]. Defaults to the CRS of `object`, or
@@ -104,16 +103,14 @@
 #' election <- dplyr::mutate(election, hex = hexmap(geometry))
 #'
 #' @export
-hexmap <- function(object, layout = layout_shape(), gap = 0.1, island_gap = 0.5,
-                   crs = NULL) {
+hexmap <- function(object, layout = layout_shape(), gap = 0.1, crs = NULL) {
   check_object(object)
   check_layout(layout)
   check_gap(gap)
-  check_number(island_gap, 0, Inf)
   object <- prepare_crs(object, crs)
   check_not_empty(object)
 
-  regions <- layout_regions(object, island_gap)
+  regions <- layout_regions(object)
   result <- as_layout_result(layout(regions), regions)
   tile <- result$tile
   gap <- level_gap(gap, result$groups)
@@ -125,14 +122,17 @@ hexmap <- function(object, layout = layout_shape(), gap = 0.1, island_gap = 0.5,
 
 # The regions given to a layout (see the Custom layouts section of ?layouts)
 #' @importFrom sf st_geometry
-layout_regions <- function(object, island_gap = 0.5) {
+layout_regions <- function(object) {
   geometry <- st_geometry(object)
   cellsize <- hex_cellsize(geometry, length(geometry))
   list(
     geometry = geometry,
     data = attribute_data(object),
-    land = landmasses(geometry, cellsize, island_gap),
-    cellsize = cellsize
+    cellsize = cellsize,
+    landmasses = function(island_gap = 0.5) {
+      check_number(island_gap, 0, Inf)
+      landmasses(geometry, cellsize, island_gap)
+    }
   )
 }
 

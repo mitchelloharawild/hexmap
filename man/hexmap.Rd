@@ -4,13 +4,7 @@
 \alias{hexmap}
 \title{Convert a map into a hexagon tile map}
 \usage{
-hexmap(
-  object,
-  layout = layout_shape(),
-  gap = 0.1,
-  island_gap = 0.5,
-  crs = NULL
-)
+hexmap(object, layout = layout_shape(), gap = 0.1, crs = NULL)
 }
 \arguments{
 \item{object}{An sf object, or a geometry column (sfc), of regions in a
@@ -30,9 +24,6 @@ groups (outermost first). The hexagons along group borders are trimmed to
 make this gap, so they are slightly smaller than other hexagons, and a
 border between outer groups takes the largest gap of any level it
 separates. Without groups, there are no borders to trim.}
-
-\item{island_gap}{The distance, in hexagon widths, beyond which landmasses
-are tiled as separate islands. Use \code{Inf} to tile all land together.}
 
 \item{crs}{The projected coordinate reference system to make the hexagons
 in, such as the one the map will be plotted in. \code{object} is transformed
@@ -56,19 +47,20 @@ minimising the total squared displacement of all regions (from where the
 layout moves them), so regions keep their relative positions.
 }
 \details{
-Landmasses that are further apart than \code{island_gap} hexagon widths are
-tiled separately, with one hexagon for each region on that landmass. Their
-hexagons are separated by at least one empty hexagon, so islands such as
-Tasmania remain distinct from the mainland.
+Landmasses that are far apart, such as distant islands, are tiled
+separately by the layout, with one hexagon for each region on that
+landmass and empty hexagons between landmasses, so that islands remain
+distinct. The layout's \code{island_gap} and \code{island_spacing} set which
+landmasses are separate and how far apart their hexagons are.
 
 The hexagons are arranged by \code{layout}, which also sets the groups of
 regions (e.g. states) to keep together, such as
 \code{layout_shape(state)}. The hexagons of each group are kept contiguous,
 and a gap of \code{gap} is cut along the borders between groups, so that each
-group is visually distinct. Groups are columns of the map, and selecting several
-columns nests them, such as \code{layout_shape(c(state, region))}, to keep
-regions together within each state. Groups usually need
-a very different area of hexagons than they cover on the map, so the map
+group is visually distinct. Groups are columns of the map, and selecting
+several columns nests them, such as \code{layout_shape(c(state, region))}, to
+keep regions together within each state. Groups usually need a very
+different area of hexagons than they cover on the map, so the map
 is distorted to fit them, and each layout distorts it differently. Without
 groups, all regions form a single group, so the layout only sets the shape
 of the hexagons and where regions are placed within them. See \link{layouts}

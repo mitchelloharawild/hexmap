@@ -83,6 +83,13 @@
 #'
 #' * `group` (every layout except [layout_repair()], which uses the groups of
 #'   the layout it repairs) is the groups of regions to keep together.
+#' * `island_gap` (every layout except [layout_repair()], which uses the
+#'   landmasses of the layout it repairs) is the distance on the map, in
+#'   hexagon widths, beyond which landmasses are tiled separately, with one
+#'   hexagon for each of their regions. `Inf` tiles all land together. See
+#'   the Islands section.
+#' * `island_spacing` (every layout except [layout_repair()]) is the least
+#'   number of empty hexagons between the hexagons of different landmasses.
 #' * `resolution` ([layout_shape()], [layout_diffusion()]) is the size of
 #'   the grid used to find the diffusion cartogram.
 #' * `iterations` ([layout_shape()], [layout_repair()]) is the number of
@@ -102,6 +109,17 @@
 #' groups' hexagons near their regions) and `border` (keep regions' distances
 #' to borders).
 #'
+#' @section Islands:
+#' Each layout splits the land into landmasses: polygons of the map closer
+#' than `island_gap` hexagon widths (measured on the map) are joined into one
+#' landmass, so a narrow strait doesn't separate an island. Each landmass is
+#' tiled separately with one hexagon for each of its regions, and its
+#' hexagons are kept at least `island_spacing` empty hexagons from those of
+#' other landmasses, so islands remain distinct from the mainland. A group
+#' that spans several landmasses has a separate piece of hexagons on each.
+#' With `island_gap = Inf`, all land is tiled together, and `island_spacing`
+#' has no effect. Each layout's page describes how it places the landmasses.
+#'
 #' @section Custom layouts:
 #' A layout is a function of one argument, `regions`, a list with:
 #'
@@ -109,10 +127,12 @@
 #'   hexagons are made in.
 #' * `data`: the other columns of the map, as a data frame (or `NULL` for a
 #'   geometry column).
-#' * `land`: the separately tiled landmasses, as a list with their geometry
-#'   as `geometry`, and the landmass of each region as `landmass`.
 #' * `cellsize`: the width of hexagons that would cover the land, one for
 #'   each region.
+#' * `landmasses`: a function of `island_gap` (see the Islands section) that
+#'   returns the landmasses the built-in layouts use, as a list with their
+#'   geometry as `geometry`, and the landmass of each region (an integer) as
+#'   `landmass`.
 #'
 #' Every layout returns a list with these elements, which [hexmap()] checks:
 #'
@@ -127,8 +147,8 @@
 #'   of neighbouring hexagons), which sets the size of the gaps between
 #'   groups. It is `regions$cellsize` unless the layout resizes the hexagons.
 #' * `landmass`: the landmass of each region, as a vector with one value for
-#'   each region, such as `regions$land$landmass`, or `rep(1, n)` for a
-#'   layout that tiles all land together. [layout_repair()] only swaps
+#'   each region, such as `regions$landmasses(0.5)$landmass`, or `rep(1, n)`
+#'   for a layout that tiles all land together. [layout_repair()] only swaps
 #'   hexagons between groups on the same landmass.
 #' * `point` (optional): a matrix with a row for each region and two
 #'   columns, giving the position (in the coordinates of the hexagons) that
@@ -207,7 +227,14 @@ NULL
 #' displacement of all regions, so no two regions swap their relative
 #' position. This is one of the [layouts] for [hexmap()].
 #'
+#' Each landmass (see the Islands section) is warped with the map, and grows
+#' its own area of hexagons over its warped shape, starting from the hexagon
+#' that overlaps it most. Landmasses are tiled largest first, and each keeps
+#' at least `island_spacing` empty hexagons from the landmasses tiled before
+#' it.
+#'
 #' @inheritSection layouts Groups
+#' @inheritSection layouts Islands
 #'
 #' @inheritParams layout_shape
 #' @param cartogram How far to warp the map, from 0 (keep the outline of the
@@ -242,20 +269,24 @@ NULL
 #' election_hex <- hexmap(election, layout_diffusion(state, cartogram = 0.5))
 #' }
 #' @export
-layout_diffusion <- function(group = NULL, cartogram = 0.75,
-                             resolution = 256, proximity = 0.1) {
+layout_diffusion <- function(group = NULL, cartogram = 0.75, resolution = 256,
+                             proximity = 0.1, island_gap = 0.5,
+                             island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_number(cartogram, 0, 1)
   check_number(resolution, 16, Inf)
   check_number(proximity, 0, Inf)
+  check_number(island_gap, 0, Inf)
+  check_count(island_spacing)
   resolution <- 2 * round(resolution / 2)
   function(regions) {
     groups <- get_groups(regions)
+    land <- regions$landmasses(island_gap)
     layout <- diffusion_tiles(regions$geometry, outer_group(groups, length(regions$geometry)),
-                              regions$land, regions$cellsize, cartogram, resolution,
-                              proximity)
+                              land, regions$cellsize, cartogram, resolution,
+                              proximity, island_spacing)
     result <- layout_result(layout$tile, groups, layout$cellsize,
-                            regions$land$landmass, layout$point, layout$warp)
+                            land$landmass, layout$point, layout$warp)
     nest_result(result, regions)
   }
 }
@@ -272,7 +303,15 @@ layout_diffusion <- function(group = NULL, cartogram = 0.75,
 #'
 #' Without groups, all regions are drawn as one compact block.
 #'
+#' The circles of each landmass (see the Islands section) are arranged and
+#' packed separately from other landmasses, keeping the circles of different
+#' landmasses `island_spacing` hexagons further apart than those of the same
+#' landmass, and each landmass takes the hexagons nearest its own circles.
+#' Landmasses are tiled largest first, and each keeps at least
+#' `island_spacing` empty hexagons from the landmasses tiled before it.
+#'
 #' @inheritSection layouts Groups
+#' @inheritSection layouts Islands
 #' @inheritSection layouts Anchors
 #'
 #' @inheritParams layout_shape
@@ -296,17 +335,21 @@ layout_diffusion <- function(group = NULL, cartogram = 0.75,
 #' anchor <- st_sf(state = "ACT", geometry = st_sfc(st_point(c(153, -33)), crs = 4326))
 #' election_hex <- hexmap(election, layout_compact(state, anchor = anchor))
 #' @export
-layout_compact <- function(group = NULL, anchor = NULL) {
+layout_compact <- function(group = NULL, anchor = NULL, island_gap = 0.5,
+                           island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_anchor_shape(anchor)
+  check_number(island_gap, 0, Inf)
+  check_count(island_spacing)
   function(regions) {
     groups <- get_groups(regions)
     outer <- outer_group(groups, length(regions$geometry))
-    layout <- compact_tiles(regions$geometry, outer, regions$land$landmass,
-                            regions$cellsize,
-                            anchor_levels(anchor, groups, regions$geometry))
+    landmass <- regions$landmasses(island_gap)$landmass
+    layout <- compact_tiles(regions$geometry, outer, landmass, regions$cellsize,
+                            anchor_levels(anchor, groups, regions$geometry),
+                            island_spacing)
     result <- layout_result(layout$tile[layout$index], groups, regions$cellsize,
-                            regions$land$landmass)
+                            landmass)
     nest_result(result, regions)
   }
 }
@@ -326,7 +369,15 @@ layout_compact <- function(group = NULL, anchor = NULL) {
 #' Groups at every level are cut apart, so all borders are straight. Use
 #' [layout_repair()] to bend them so that groups touch as they do on the map.
 #'
+#' Each landmass (see the Islands section) is drawn as its own rectangle of
+#' hexagons, with the aspect ratio of the landmass, and cut into its groups
+#' separately. The rectangle of the largest landmass is placed first, and
+#' each other rectangle is placed as near as possible to its position on the
+#' map relative to the largest landmass (scaled to the hexagons), at least
+#' `island_spacing` empty hexagons from the rectangles placed before it.
+#'
 #' @inheritSection layouts Groups
+#' @inheritSection layouts Islands
 #' @inheritSection layouts Anchors
 #'
 #' @inheritParams layout_shape
@@ -376,19 +427,21 @@ layout_compact <- function(group = NULL, anchor = NULL) {
 #' election_hex <- hexmap(election, layout_slice(c(state, area), tree = tree,
 #'                                               anchor = anchor))
 #' @export
-layout_slice <- function(group = NULL, tree = NULL, anchor = NULL) {
+layout_slice <- function(group = NULL, tree = NULL, anchor = NULL,
+                         island_gap = 0.5, island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_anchor_shape(anchor)
   check_tree_shape(tree)
+  check_number(island_gap, 0, Inf)
+  check_count(island_spacing)
   function(regions) {
     groups <- get_groups(regions)
-    layout <- slice_tiles(regions$geometry, groups, regions$land$landmass,
-                          regions$cellsize,
+    landmass <- regions$landmasses(island_gap)$landmass
+    layout <- slice_tiles(regions$geometry, groups, landmass, regions$cellsize,
                           anchor_levels(anchor, groups, regions$geometry),
-                          check_tree(tree, groups))
+                          check_tree(tree, groups), island_spacing)
     # Every level of groups is cut apart by the slices
-    layout_result(layout$tile[layout$index], groups, regions$cellsize,
-                  regions$land$landmass)
+    layout_result(layout$tile[layout$index], groups, regions$cellsize, landmass)
   }
 }
 
@@ -410,7 +463,14 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL) {
 #' groups, all regions form one group, which is kept close to the outline of
 #' the map.
 #'
+#' Each landmass (see the Islands section) is warped with the map, and grows
+#' its own area of hexagons nearest to the warped shapes and scaled copies of
+#' its groups, which are then split between its groups. Landmasses are tiled
+#' largest first, and each keeps at least `island_spacing` empty hexagons from
+#' the landmasses tiled before it.
+#'
 #' @inheritSection layouts Groups
+#' @inheritSection layouts Islands
 #'
 #' @param group The columns of the map that give the groups of regions to
 #'   keep together (e.g. states), selected as in `dplyr::select()`, such as
@@ -429,6 +489,12 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL) {
 #'   between groups (from 0 upwards). More iterations are slower, but more
 #'   likely to make every group touch as on the map. With 0, the borders aren't
 #'   adjusted.
+#' @param island_gap The distance on the map, in hexagon widths, beyond which
+#'   landmasses are tiled separately, from 0 upwards. Use `Inf` to tile all
+#'   land together. See the Islands section.
+#' @param island_spacing The least number of empty hexagons between the
+#'   hexagons of different landmasses, as a whole number from 0 upwards. With
+#'   0, landmasses can touch.
 #'
 #' @inherit layouts return
 #' @references
@@ -446,21 +512,25 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL) {
 #' election_hex <- hexmap(election, layout_shape(state))
 #' }
 #' @export
-layout_shape <- function(group = NULL, shape = 0.4,
-                             resolution = 256, iterations = 30) {
+layout_shape <- function(group = NULL, shape = 0.4, resolution = 256,
+                         iterations = 30, island_gap = 0.5, island_spacing = 1) {
   get_groups <- capture_group(enquo(group))
   check_number(shape, 0, 1)
   check_number(resolution, 16, Inf)
   check_number(iterations, 0, Inf)
+  check_number(island_gap, 0, Inf)
+  check_count(island_spacing)
   resolution <- 2 * round(resolution / 2)
   function(regions) {
     groups <- get_groups(regions)
     n <- length(regions$geometry)
-    layout <- shape_tiles(regions$geometry, outer_group(groups, n), regions$land,
+    land <- regions$landmasses(island_gap)
+    layout <- shape_tiles(regions$geometry, outer_group(groups, n), land,
                           regions$cellsize, shape, resolution,
-                          iterations = round(iterations * n))
+                          iterations = round(iterations * n),
+                          spacing = island_spacing)
     result <- layout_result(layout$tile, groups, layout$cellsize,
-                            regions$land$landmass, layout$point, layout$warp)
+                            land$landmass, layout$point, layout$warp)
     nest_result(result, regions, iterations = iterations)
   }
 }
@@ -478,8 +548,9 @@ layout_shape <- function(group = NULL, shape = 0.4,
 #' and regions away from borders stay away from them. This is one of the
 #' [layouts] for [hexmap()].
 #'
-#' The groups are those of `layout`, so they are not an argument of
-#' `layout_repair()`. [layout_shape()] already adjusts the
+#' The groups and landmasses are those of `layout`, so they are not arguments
+#' of `layout_repair()`: groups only swap hexagons with groups on the same
+#' landmass, so the hexagons of each landmass are kept. [layout_shape()] already adjusts the
 #' borders of its groups, so `layout_repair(layout_shape())` only adds more
 #' swaps: increase the `iterations` of [layout_shape()] instead.
 #'
@@ -724,6 +795,13 @@ check_tree_groups <- function(node, groups, within, path = character()) {
     check_tree_groups(inner$tree, groups,
                       within & as.character(groups[[k]]) == inner$name,
                       c(path, inner$name))
+  }
+}
+
+check_count <- function(x) {
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x < 0 || x != round(x)) {
+    stop("`", deparse(substitute(x)), "` must be a whole number from 0 upwards.",
+         call. = FALSE)
   }
 }
 

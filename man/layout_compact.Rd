@@ -4,7 +4,12 @@
 \alias{layout_compact}
 \title{Compact block layout}
 \usage{
-layout_compact(group = NULL, anchor = NULL)
+layout_compact(
+  group = NULL,
+  anchor = NULL,
+  island_gap = 0.5,
+  island_spacing = 1
+)
 }
 \arguments{
 \item{group}{The columns of the map that give the groups of regions to
@@ -21,6 +26,14 @@ anchor sets the direction of its block from its neighbours, so moving it
 east of a neighbour places its block on the east side of that
 neighbour. An inner group's anchor moves its regions within the block of
 its outer group, so it takes the hexagons on that side of the block.}
+
+\item{island_gap}{The distance on the map, in hexagon widths, beyond which
+landmasses are tiled separately, from 0 upwards. Use \code{Inf} to tile all
+land together. See the Islands section.}
+
+\item{island_spacing}{The least number of empty hexagons between the
+hexagons of different landmasses, as a whole number from 0 upwards. With
+0, landmasses can touch.}
 }
 \value{
 A layout function, for the \code{layout} argument of \code{\link[=hexmap]{hexmap()}}.
@@ -36,6 +49,13 @@ as they do on the map. This is one of the \link{layouts} for \code{\link[=hexmap
 }
 \details{
 Without groups, all regions are drawn as one compact block.
+
+The circles of each landmass (see the Islands section) are arranged and
+packed separately from other landmasses, keeping the circles of different
+landmasses \code{island_spacing} hexagons further apart than those of the same
+landmass, and each landmass takes the hexagons nearest its own circles.
+Landmasses are tiled largest first, and each keeps at least
+\code{island_spacing} empty hexagons from the landmasses tiled before it.
 }
 \section{Groups}{
 
@@ -61,6 +81,19 @@ each group between its inner groups by where their regions were placed
 as for outer groups). The \code{gap} of \code{\link[=hexmap]{hexmap()}} can give a gap for each
 level, such as \code{gap = c(0.2, 0.05)}, and a border between outer groups
 takes the largest gap of any level it separates.
+}
+
+\section{Islands}{
+
+Each layout splits the land into landmasses: polygons of the map closer
+than \code{island_gap} hexagon widths (measured on the map) are joined into one
+landmass, so a narrow strait doesn't separate an island. Each landmass is
+tiled separately with one hexagon for each of its regions, and its
+hexagons are kept at least \code{island_spacing} empty hexagons from those of
+other landmasses, so islands remain distinct from the mainland. A group
+that spans several landmasses has a separate piece of hexagons on each.
+With \code{island_gap = Inf}, all land is tiled together, and \code{island_spacing}
+has no effect. Each layout's page describes how it places the landmasses.
 }
 
 \section{Anchors}{

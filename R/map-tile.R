@@ -34,17 +34,18 @@ landmasses <- function(geometry, cellsize, island_gap) {
 # Tiles each landmass with n[k] hexagons from a common hexagon lattice. Each
 # landmass grows a contiguous set of hexagons, starting from the hexagon that
 # overlaps it the most and repeatedly adding the neighbouring hexagon that
-# overlaps it the most (or failing that, is nearest to it). Hexagons next to
-# another landmass's hexagons are never used, which keeps islands apart.
+# overlaps it the most (or failing that, is nearest to it). Hexagons within
+# spacing hexagons of another landmass's hexagons are never used, which
+# keeps islands apart.
 #
 # Returns the hexagons and the landmass that each belongs to.
 #' @importFrom sf st_area st_as_sfc st_bbox st_centroid st_distance
 #' @importFrom sf st_intersection st_make_grid
-landmass_grid <- function(land, n, cellsize) {
+landmass_grid <- function(land, n, cellsize, spacing = 1) {
   # Leave room around the land for landmasses with more tiles than area
   hex_area <- sqrt(3) / 2 * cellsize^2
   shortfall <- pmax(n - as.numeric(st_area(land)) / hex_area, 0)
-  margin <- cellsize * (2 + sqrt(max(shortfall)))
+  margin <- cellsize * (1 + spacing + sqrt(max(shortfall)))
 
   repeat {
     bbox <- st_bbox(land)
@@ -61,8 +62,7 @@ landmass_grid <- function(land, n, cellsize) {
       overlap[attr(inside, "idx")[, 1]] <- as.numeric(st_area(inside))
       distance <- as.numeric(st_distance(centre, land[k]))
 
-      taken <- owner > 0
-      blocked <- taken | vapply(adjacent, function(i) any(taken[i]), logical(1))
+      blocked <- near_tiles(owner > 0, adjacent, spacing)
       tiles <- grow_tiles(n[k], order(-overlap, distance), adjacent, blocked)
       if (is.null(tiles)) break
       owner[tiles] <- k
@@ -93,6 +93,16 @@ grow_tiles <- function(n, priority, adjacent, blocked) {
     rank[best] <- NA
     frontier[adjacent[[best]]] <- TRUE
   }
+}
+
+# The hexagons within the given number of steps of the chosen hexagons
+# (including them), which other landmasses can't use so that at least that
+# many empty hexagons separate them
+near_tiles <- function(chosen, adjacent, steps) {
+  for (step in seq_len(steps)) {
+    chosen <- chosen | vapply(adjacent, function(i) any(chosen[i]), logical(1))
+  }
+  chosen
 }
 
 # Neighbouring hexagons have centres one cellsize apart

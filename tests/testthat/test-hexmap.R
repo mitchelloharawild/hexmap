@@ -9,6 +9,18 @@ group_pieces <- function(hex, group) {
   }, integer(1))
 }
 
+# The least number of empty hexagons between the hexagons of Tasmania and
+# the mainland (for up to 6). Hexagons with n empty hexagons between them have
+# centres at least (n + 1) * sqrt(3) / 2 hexagon widths apart, and hexagons
+# with fewer have centres at most n widths apart.
+tasmania_steps <- function(hex) {
+  size <- sqrt(2 * max(as.numeric(sf::st_area(hex))) / sqrt(3))
+  centre <- sf::st_centroid(sf::st_geometry(hex))
+  tas <- hex$state == "TAS"
+  d <- min(sf::st_distance(centre[tas], centre[!tas])) / size
+  max(which((seq_len(7) * sqrt(3) / 2) <= as.numeric(d) * (1 + 1e-6))) - 1
+}
+
 test_that("every layout gives each region a distinct hexagon without groups", {
   layouts <- list(layout_shape(), layout_diffusion(), layout_compact(),
                   layout_slice(), layout_repair(layout_compact()))
@@ -40,7 +52,7 @@ test_that("hexmap() assigns each region a unique tile", {
 })
 
 test_that("layout_diffusion() never swaps the relative position of two regions", {
-  hex <- hexmap(ced, layout = layout_diffusion(), island_gap = Inf)
+  hex <- hexmap(ced, layout = layout_diffusion(island_gap = Inf))
   from <- sf::st_coordinates(sf::st_point_on_surface(sf::st_geometry(ced)))
   to <- sf::st_coordinates(sf::st_centroid(sf::st_geometry(hex)))
   inner <- outer(from[, 1], from[, 1], "-") * outer(to[, 1], to[, 1], "-") +
@@ -56,7 +68,7 @@ test_that("hexmap() keeps islands apart from the mainland", {
   expect_equal(unname(group_pieces(hex[tas, ], "TAS")), 1L)
 
   # With no island gap Tasmania is tiled together with the mainland
-  hex <- hexmap(ced, island_gap = Inf)
+  hex <- hexmap(ced, layout_shape(island_gap = Inf))
   gap <- sf::st_distance(sf::st_union(hex[tas, ]), sf::st_union(hex[!tas, ]))
   expect_lt(as.numeric(gap), cellsize / 2)
 })
@@ -211,9 +223,8 @@ test_that("the slice layout cuts groups apart with straight borders", {
   mainland <- sf::st_union(sf::st_buffer(sf::st_geometry(hex[!tas, ]), 1))
   expect_length(sf::st_cast(mainland, "POLYGON"), 1)
   expect_length(mainland[[1]], 1)
-  size <- sqrt(2 * max(as.numeric(sf::st_area(hex))) / sqrt(3))
-  gap <- sf::st_distance(sf::st_union(hex[tas, ]), sf::st_union(hex[!tas, ]))
-  expect_gt(as.numeric(gap), size)
+  # At least one empty hexagon between them
+  expect_gte(tasmania_steps(hex), 1)
 
   xy <- centre_of(hex)
   expect_gt(xy["NT", "Y"], xy["SA", "Y"])
@@ -384,8 +395,12 @@ test_that("more inputs are validated", {
 
   expect_error(hexmap(ced[0, ]), "at least one region")
   expect_error(hexmap(data.frame(x = 1)), "sf object or a geometry column")
-  expect_error(hexmap(ced, island_gap = "a"), "`island_gap` must be a number")
-  expect_error(hexmap(ced, island_gap = -1), "`island_gap` must be a number")
+  expect_error(layout_compact(island_gap = "a"), "`island_gap` must be a number")
+  expect_error(layout_slice(island_gap = -1), "`island_gap` must be a number")
+  expect_error(layout_shape(island_spacing = 0.5), "`island_spacing` must be a whole number")
+  expect_error(layout_diffusion(island_spacing = -1), "`island_spacing` must be a whole number")
+  expect_error(layout_compact(island_spacing = Inf), "`island_spacing` must be a whole number")
+  expect_error(hexmap(ced, island_gap = 1), "unused argument")
   expect_error(hexmap(ced, gap = -0.1), "`gap` must be numbers")
   expect_error(hexmap(ced, gap = 1.5), "`gap` must be numbers")
   expect_error(hexmap(ced, gap = "a"), "`gap` must be numbers")
@@ -609,4 +624,42 @@ test_that("the results of custom layouts are validated", {
   # Optional elements can be left out
   expect_equal(hexmap(ced, function(regions) layout_compact(state)(regions)[1:4]),
                hexmap(ced, layout_compact(state)))
+})
+
+
+test_that("every layout tiles landmasses by island_gap, island_spacing apart", {
+  regions <- layout_regions(ced)
+  n_tas <- sum(ced$state == "TAS")
+  for (layout in list(layout_shape, layout_diffusion, layout_compact, layout_slice)) {
+    # Tasmania is a separate landmass with a hexagon for each of its regions
+    result <- layout(state)(regions)
+    expect_equal(sort(tabulate(result$landmass)), c(n_tas, nrow(ced) - n_tas))
+    expect_gte(tasmania_steps(hexmap(ced, layout(state), gap = 0)), 1)
+    # Further apart with more spacing
+    expect_gte(tasmania_steps(hexmap(ced, layout(state, island_spacing = 3), gap = 0)), 3)
+    # With 0, they can touch, but are still tiled separately
+    result <- layout(state, island_spacing = 0)(regions)
+    expect_equal(sort(tabulate(result$landmass)), c(n_tas, nrow(ced) - n_tas))
+    # All land is tiled together without an island gap
+    result <- layout(state, island_gap = Inf)(regions)
+    expect_equal(unique(result$landmass), 1)
+    # Bass Strait is under a hexagon wide on this map, so a gap of one
+    # hexagon joins Tasmania to the mainland
+    expect_equal(unique(layout(island_gap = 1)(regions)$landmass), 1)
+  }
+})
+
+test_that("layout_repair() uses the landmasses of the layout it repairs", {
+  regions <- layout_regions(ced)
+  joined <- layout_repair(layout_compact(state, island_gap = Inf))(regions)
+  expect_equal(unique(joined$landmass), 1)
+  apart <- layout_repair(layout_compact(state))(regions)
+  expect_equal(apart$landmass, layout_compact(state)(regions)$landmass)
+})
+
+test_that("custom layouts can use the landmasses of the built-in layouts", {
+  regions <- layout_regions(ced)
+  expect_equal(regions$landmasses()$landmass, layout_compact()(regions)$landmass)
+  expect_equal(regions$landmasses(Inf)$landmass, rep(1L, nrow(ced)))
+  expect_error(regions$landmasses(-1), "`island_gap` must be a number")
 })

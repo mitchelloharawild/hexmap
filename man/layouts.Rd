@@ -97,6 +97,13 @@ takes it:
 \itemize{
 \item \code{group} (every layout except \code{\link[=layout_repair]{layout_repair()}}, which uses the groups of
 the layout it repairs) is the groups of regions to keep together.
+\item \code{island_gap} (every layout except \code{\link[=layout_repair]{layout_repair()}}, which uses the
+landmasses of the layout it repairs) is the distance on the map, in
+hexagon widths, beyond which landmasses are tiled separately, with one
+hexagon for each of their regions. \code{Inf} tiles all land together. See
+the Islands section.
+\item \code{island_spacing} (every layout except \code{\link[=layout_repair]{layout_repair()}}) is the least
+number of empty hexagons between the hexagons of different landmasses.
 \item \code{resolution} (\code{\link[=layout_shape]{layout_shape()}}, \code{\link[=layout_diffusion]{layout_diffusion()}}) is the size of
 the grid used to find the diffusion cartogram.
 \item \code{iterations} (\code{\link[=layout_shape]{layout_shape()}}, \code{\link[=layout_repair]{layout_repair()}}) is the number of
@@ -118,6 +125,19 @@ groups' hexagons near their regions) and \code{border} (keep regions' distances
 to borders).
 }
 
+\section{Islands}{
+
+Each layout splits the land into landmasses: polygons of the map closer
+than \code{island_gap} hexagon widths (measured on the map) are joined into one
+landmass, so a narrow strait doesn't separate an island. Each landmass is
+tiled separately with one hexagon for each of its regions, and its
+hexagons are kept at least \code{island_spacing} empty hexagons from those of
+other landmasses, so islands remain distinct from the mainland. A group
+that spans several landmasses has a separate piece of hexagons on each.
+With \code{island_gap = Inf}, all land is tiled together, and \code{island_spacing}
+has no effect. Each layout's page describes how it places the landmasses.
+}
+
 \section{Custom layouts}{
 
 A layout is a function of one argument, \code{regions}, a list with:
@@ -126,10 +146,12 @@ A layout is a function of one argument, \code{regions}, a list with:
 hexagons are made in.
 \item \code{data}: the other columns of the map, as a data frame (or \code{NULL} for a
 geometry column).
-\item \code{land}: the separately tiled landmasses, as a list with their geometry
-as \code{geometry}, and the landmass of each region as \code{landmass}.
 \item \code{cellsize}: the width of hexagons that would cover the land, one for
 each region.
+\item \code{landmasses}: a function of \code{island_gap} (see the Islands section) that
+returns the landmasses the built-in layouts use, as a list with their
+geometry as \code{geometry}, and the landmass of each region (an integer) as
+\code{landmass}.
 }
 
 Every layout returns a list with these elements, which \code{\link[=hexmap]{hexmap()}} checks:
@@ -145,8 +167,8 @@ contiguous on each landmass.
 of neighbouring hexagons), which sets the size of the gaps between
 groups. It is \code{regions$cellsize} unless the layout resizes the hexagons.
 \item \code{landmass}: the landmass of each region, as a vector with one value for
-each region, such as \code{regions$land$landmass}, or \code{rep(1, n)} for a
-layout that tiles all land together. \code{\link[=layout_repair]{layout_repair()}} only swaps
+each region, such as \code{regions$landmasses(0.5)$landmass}, or \code{rep(1, n)}
+for a layout that tiles all land together. \code{\link[=layout_repair]{layout_repair()}} only swaps
 hexagons between groups on the same landmass.
 \item \code{point} (optional): a matrix with a row for each region and two
 columns, giving the position (in the coordinates of the hexagons) that

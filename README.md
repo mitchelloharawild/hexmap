@@ -31,8 +31,8 @@ remotes::install_github("mitchelloharawild/hexmap")
 
 `hexmap()` replaces each region of an `sf` object with a hexagon,
 keeping every other column and the order of the rows. Regions are placed
-to keep their relative positions, and distant islands such as Tasmania
-are tiled separately.
+to keep their relative positions, and distant islands are tiled
+separately (set by the layout’s `island_gap`).
 
 ``` r
 library(hexmap)

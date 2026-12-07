@@ -23,12 +23,14 @@ test_that("layout functions and custom layouts pass check_layout()", {
 
 test_that("layout arguments use the shared names", {
   expect_named(formals(layout_diffusion),
-               c("group", "cartogram", "resolution", "proximity"))
+               c("group", "cartogram", "resolution", "proximity", "island_gap",
+                 "island_spacing"))
   expect_named(formals(layout_shape),
-               c("group", "shape", "resolution", "iterations"))
+               c("group", "shape", "resolution", "iterations", "island_gap", "island_spacing"))
   expect_named(formals(layout_repair), c("layout", "iterations", "border"))
-  expect_named(formals(layout_compact), c("group", "anchor"))
-  expect_named(formals(layout_slice), c("group", "tree", "anchor"))
+  expect_named(formals(hexmap), c("object", "layout", "gap", "crs"))
+  expect_named(formals(layout_compact), c("group", "anchor", "island_gap", "island_spacing"))
+  expect_named(formals(layout_slice), c("group", "tree", "anchor", "island_gap", "island_spacing"))
   expect_error(layout_diffusion(alpha = 0.5), "unused argument")
   expect_error(layout_shape(blend = 0.5), "unused argument")
 })

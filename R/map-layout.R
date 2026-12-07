@@ -16,7 +16,8 @@
 # Returns the hexagons and the hexagon of each region.
 #' @importFrom sf st_area st_as_sfc st_bbox st_centroid st_coordinates st_crs
 #' @importFrom sf st_make_grid st_point_on_surface st_union
-compact_tiles <- function(geometry, group, region_land, cellsize, anchor = NULL) {
+compact_tiles <- function(geometry, group, region_land, cellsize, anchor = NULL,
+                          spacing = 1) {
   hex_area <- sqrt(3) / 2 * cellsize^2
   point <- st_coordinates(st_point_on_surface(geometry))
 
@@ -41,10 +42,11 @@ compact_tiles <- function(geometry, group, region_land, cellsize, anchor = NULL)
     }
   }
 
-  # Arrange the circles, keeping landmasses two hexagons apart
+  # Arrange the circles, keeping the circles of different landmasses spacing
+  # hexagons apart (beyond the hexagon that circles can spill into)
   same_land <- outer(piece_land, piece_land, "==")
   border <- shared_border(shape, cellsize / 10) * same_land
-  distance <- outer(radius, radius, "+") + ifelse(same_land, 0, 2 * cellsize)
+  distance <- outer(radius, radius, "+") + ifelse(same_land, 0, (spacing + 1) * cellsize)
   centre <- arrange_circles(centroid, distance, border / max(border, 1) + 0.05)
   centre <- spread_circles(centre, distance)
 
@@ -54,7 +56,7 @@ compact_tiles <- function(geometry, group, region_land, cellsize, anchor = NULL)
     (point - centroid[region_piece, , drop = FALSE]) * scale[region_piece]
 
   # A lattice of hexagons covering the circles
-  margin <- max(radius) + 3 * cellsize
+  margin <- max(radius) + (2 + spacing) * cellsize
   bbox <- st_bbox(c(xmin = min(centre[, 1]) - margin, ymin = min(centre[, 2]) - margin,
                     xmax = max(centre[, 1]) + margin, ymax = max(centre[, 2]) + margin),
                   crs = st_crs(geometry))
@@ -62,13 +64,14 @@ compact_tiles <- function(geometry, group, region_land, cellsize, anchor = NULL)
   to <- st_coordinates(st_centroid(lattice))
   adjacent <- hex_adjacency(st_centroid(lattice), cellsize)
 
-  # Fill each landmass in turn, never using hexagons next to another landmass
+  # Fill each landmass in turn, never using hexagons within spacing hexagons
+  # of another landmass
   index <- integer(length(geometry))
   taken <- rep(FALSE, length(lattice))
   for (land in order(-tabulate(region_land))) {
     i <- which(region_land == land)
     if (!length(i)) next
-    blocked <- taken | vapply(adjacent, function(k) any(taken[k]), logical(1))
+    blocked <- near_tiles(taken, adjacent, spacing)
 
     # Use the hexagons nearest the landmass's circles, filling gaps between them
     # (a soft minimum of the distance outside each circle)

@@ -15,13 +15,13 @@
 # inner groups, so the borders between groups are straight at every level.
 #
 # Smaller landmasses are placed in their direction from the largest one,
-# about two hexagons away.
+# at least spacing empty hexagons from other landmasses.
 #
 # Returns the hexagons and the hexagon of each region.
 #' @importFrom sf st_as_sfc st_bbox st_centroid st_coordinates st_make_grid
 #' @importFrom sf st_point_on_surface st_union
 slice_tiles <- function(geometry, groups, region_land, cellsize, anchor = NULL,
-                        tree = NULL) {
+                        tree = NULL, spacing = 1) {
   row_height <- cellsize * sqrt(3) / 2
   point <- st_coordinates(st_point_on_surface(geometry))
   if (is.null(groups)) groups <- data.frame(group = rep(1L, length(geometry)))
@@ -56,7 +56,7 @@ slice_tiles <- function(geometry, groups, region_land, cellsize, anchor = NULL,
 
   # A lattice of hexagons covering the map, with room for the blocks
   box <- st_bbox(geometry)
-  box[] <- box + c(-1, -1, 1, 1) * cellsize * (sqrt(length(geometry)) + 6)
+  box[] <- box + c(-1, -1, 1, 1) * cellsize * (sqrt(length(geometry)) + 4 + 2 * spacing)
   lattice <- st_make_grid(st_as_sfc(box), cellsize = cellsize, square = FALSE)
   to <- st_coordinates(st_centroid(lattice))
   # Integer positions: half hexagon steps across, and rows upwards
@@ -287,11 +287,10 @@ slice_tiles <- function(geometry, groups, region_land, cellsize, anchor = NULL,
     node <- if (is.null(tree)) nest_node(p) else tree_node(tree, p)
     if (land != lands[1]) {
       # Place the block as near as possible to its scaled position from the
-      # first landmass, at least two hexagons from other blocks
+      # first landmass, at least spacing empty hexagons from other blocks
       middle <- c(rescale(middle[1], main_real[1:2], main_block[1:2]),
                   rescale(middle[2], main_real[3:4], main_block[3:4]))
-      near <- taken | vapply(adjacent, function(k) any(taken[k]), logical(1))
-      blocked <- near | vapply(adjacent, function(k) any(near[k]), logical(1))
+      blocked <- near_tiles(taken, adjacent, spacing)
     }
 
     # Try blocks of several aspect ratios, keeping the best layout
