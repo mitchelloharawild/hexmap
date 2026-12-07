@@ -114,22 +114,81 @@
 #' * `cellsize`: the width of hexagons that would cover the land, one for
 #'   each region.
 #'
-#' It returns the hexagon of each region as an `sfc` of polygons, in the
-#' order of the regions, or a list with the hexagons as `tile` and
-#' optionally:
+#' Every layout returns a list with these elements, which [hexmap()] checks:
 #'
+#' * `tile`: the hexagon of each region, as an `sfc` of polygons in the CRS
+#'   of `regions$geometry`, in the order of the regions.
 #' * `groups`: the groups of regions, as a data frame with one row for each
-#'   region and a column for each level of groups (outermost first), so that
-#'   [hexmap()] cuts gaps between them and [layout_repair()] can repair them.
-#'   Each group's hexagons should be contiguous on each landmass.
-#' * `cellsize`: the width of the hexagons, if it isn't `regions$cellsize`.
-#' * `point`: a matrix with the position of each region (in the coordinates
-#'   of the hexagons) that it was placed from, used by [layout_repair()].
+#'   region and a column for each level of groups (outermost first), or
+#'   `NULL` without groups. [hexmap()] cuts gaps between them, and
+#'   [layout_repair()] repairs them. Each group's hexagons should be
+#'   contiguous on each landmass.
+#' * `cellsize`: the width of the hexagons (the distance between the centres
+#'   of neighbouring hexagons), which sets the size of the gaps between
+#'   groups. It is `regions$cellsize` unless the layout resizes the hexagons.
+#' * `landmass`: the landmass of each region, as a vector with one value for
+#'   each region, such as `regions$land$landmass`, or `rep(1, n)` for a
+#'   layout that tiles all land together. [layout_repair()] only swaps
+#'   hexagons between groups on the same landmass.
+#' * `point` (optional): a matrix with a row for each region and two
+#'   columns, giving the position (in the coordinates of the hexagons) that
+#'   the region was placed from. [layout_repair()] places regions nearest to
+#'   these positions, or else to the hexagons they had.
+#' * `warp` (optional): a function that warps geometries as the layout warped
+#'   the map, which `layout_repair(border = )` uses to measure the distances
+#'   of regions to borders.
+#'
+#' Any other result is an error, including the hexagons alone as an `sfc`,
+#' which can't give the width of the hexagons or their landmasses. For
+#' example, this layout places the regions of each state in a row of
+#' hexagons, from west to east:
+#'
+#' ```
+#' layout_row <- function(regions) {
+#'   size <- regions$cellsize
+#'   x <- sf::st_coordinates(sf::st_point_on_surface(regions$geometry))[, 1]
+#'   groups <- regions$data["state"]
+#'   # The position of each region in the row
+#'   position <- order(order(groups$state, x))
+#'   corner <- seq(30, 330, by = 60) * pi / 180
+#'   hexagon <- function(i) {
+#'     xy <- cbind(i * size + size / sqrt(3) * cos(corner), size / sqrt(3) * sin(corner))
+#'     sf::st_polygon(list(rbind(xy, xy[1, ])))
+#'   }
+#'   tile <- sf::st_sfc(lapply(position, hexagon), crs = sf::st_crs(regions$geometry))
+#'   list(tile = tile, groups = groups, cellsize = size,
+#'        landmass = rep(1, length(tile)))
+#' }
+#' hexmap(election, layout_row)
+#' ```
 #'
 #' @return
 #' A layout function, for the `layout` argument of [hexmap()].
 #'
 #' @seealso [hexmap()], `vignette("layouts")`
+#' @examples
+#' library(sf)
+#' # The 2025 Australian federal election, in Australian Albers
+#' election <- st_transform(aus_election_2025, 3577)
+#'
+#' # A custom layout: the regions of each state in a row of hexagons, from
+#' # west to east
+#' layout_row <- function(regions) {
+#'   size <- regions$cellsize
+#'   x <- st_coordinates(st_point_on_surface(regions$geometry))[, 1]
+#'   groups <- regions$data["state"]
+#'   # The position of each region in the row
+#'   position <- order(order(groups$state, x))
+#'   corner <- seq(30, 330, by = 60) * pi / 180
+#'   hexagon <- function(i) {
+#'     xy <- cbind(i * size + size / sqrt(3) * cos(corner), size / sqrt(3) * sin(corner))
+#'     st_polygon(list(rbind(xy, xy[1, ])))
+#'   }
+#'   tile <- st_sfc(lapply(position, hexagon), crs = st_crs(regions$geometry))
+#'   list(tile = tile, groups = groups, cellsize = size,
+#'        landmass = rep(1, length(tile)))
+#' }
+#' election_row <- hexmap(election, layout_row)
 #' @name layouts
 NULL
 
@@ -192,9 +251,12 @@ layout_diffusion <- function(group = NULL, cartogram = 0.75,
   resolution <- 2 * round(resolution / 2)
   function(regions) {
     groups <- get_groups(regions)
-    tile <- diffusion_tiles(regions$geometry, outer_group(groups, length(regions$geometry)),
-                            regions$land, regions$cellsize, cartogram, resolution, proximity)
-    nest_result(tile_result(tile), groups, regions)
+    layout <- diffusion_tiles(regions$geometry, outer_group(groups, length(regions$geometry)),
+                              regions$land, regions$cellsize, cartogram, resolution,
+                              proximity)
+    result <- layout_result(layout$tile, groups, layout$cellsize,
+                            regions$land$landmass, layout$point, layout$warp)
+    nest_result(result, regions)
   }
 }
 
@@ -243,7 +305,9 @@ layout_compact <- function(group = NULL, anchor = NULL) {
     layout <- compact_tiles(regions$geometry, outer, regions$land$landmass,
                             regions$cellsize,
                             anchor_levels(anchor, groups, regions$geometry))
-    nest_result(list(tile = layout$tile[layout$index]), groups, regions)
+    result <- layout_result(layout$tile[layout$index], groups, regions$cellsize,
+                            regions$land$landmass)
+    nest_result(result, regions)
   }
 }
 
@@ -323,7 +387,8 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL) {
                           anchor_levels(anchor, groups, regions$geometry),
                           check_tree(tree, groups))
     # Every level of groups is cut apart by the slices
-    list(tile = layout$tile[layout$index], groups = groups)
+    layout_result(layout$tile[layout$index], groups, regions$cellsize,
+                  regions$land$landmass)
   }
 }
 
@@ -391,10 +456,12 @@ layout_shape <- function(group = NULL, shape = 0.4,
   function(regions) {
     groups <- get_groups(regions)
     n <- length(regions$geometry)
-    tile <- shape_tiles(regions$geometry, outer_group(groups, n), regions$land,
-                            regions$cellsize, shape, resolution,
-                            iterations = round(iterations * n))
-    nest_result(tile_result(tile), groups, regions, iterations = iterations)
+    layout <- shape_tiles(regions$geometry, outer_group(groups, n), regions$land,
+                          regions$cellsize, shape, resolution,
+                          iterations = round(iterations * n))
+    result <- layout_result(layout$tile, groups, layout$cellsize,
+                            regions$land$landmass, layout$point, layout$warp)
+    nest_result(result, regions, iterations = iterations)
   }
 }
 
@@ -451,15 +518,6 @@ layout_repair <- function(layout, iterations = 30, border = 0) {
     result <- as_layout_result(layout(regions), regions)
     repair_levels(result, regions, from = 1, iterations = iterations, border = border)
   }
-}
-
-# The result of a layout from tiles with the attributes "point" and "warp"
-tile_result <- function(tile) {
-  point <- attr(tile, "point")
-  warp <- attr(tile, "warp")
-  attr(tile, "point") <- NULL
-  attr(tile, "warp") <- NULL
-  list(tile = tile, point = point, warp = warp)
 }
 
 # Checks that anchor is an sf object of points with a CRS, or a data frame

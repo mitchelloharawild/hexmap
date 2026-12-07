@@ -132,20 +132,79 @@ as \code{geometry}, and the landmass of each region as \code{landmass}.
 each region.
 }
 
-It returns the hexagon of each region as an \code{sfc} of polygons, in the
-order of the regions, or a list with the hexagons as \code{tile} and
-optionally:
+Every layout returns a list with these elements, which \code{\link[=hexmap]{hexmap()}} checks:
 \itemize{
+\item \code{tile}: the hexagon of each region, as an \code{sfc} of polygons in the CRS
+of \code{regions$geometry}, in the order of the regions.
 \item \code{groups}: the groups of regions, as a data frame with one row for each
-region and a column for each level of groups (outermost first), so that
-\code{\link[=hexmap]{hexmap()}} cuts gaps between them and \code{\link[=layout_repair]{layout_repair()}} can repair them.
-Each group's hexagons should be contiguous on each landmass.
-\item \code{cellsize}: the width of the hexagons, if it isn't \code{regions$cellsize}.
-\item \code{point}: a matrix with the position of each region (in the coordinates
-of the hexagons) that it was placed from, used by \code{\link[=layout_repair]{layout_repair()}}.
-}
+region and a column for each level of groups (outermost first), or
+\code{NULL} without groups. \code{\link[=hexmap]{hexmap()}} cuts gaps between them, and
+\code{\link[=layout_repair]{layout_repair()}} repairs them. Each group's hexagons should be
+contiguous on each landmass.
+\item \code{cellsize}: the width of the hexagons (the distance between the centres
+of neighbouring hexagons), which sets the size of the gaps between
+groups. It is \code{regions$cellsize} unless the layout resizes the hexagons.
+\item \code{landmass}: the landmass of each region, as a vector with one value for
+each region, such as \code{regions$land$landmass}, or \code{rep(1, n)} for a
+layout that tiles all land together. \code{\link[=layout_repair]{layout_repair()}} only swaps
+hexagons between groups on the same landmass.
+\item \code{point} (optional): a matrix with a row for each region and two
+columns, giving the position (in the coordinates of the hexagons) that
+the region was placed from. \code{\link[=layout_repair]{layout_repair()}} places regions nearest to
+these positions, or else to the hexagons they had.
+\item \code{warp} (optional): a function that warps geometries as the layout warped
+the map, which \code{layout_repair(border = )} uses to measure the distances
+of regions to borders.
 }
 
+Any other result is an error, including the hexagons alone as an \code{sfc},
+which can't give the width of the hexagons or their landmasses. For
+example, this layout places the regions of each state in a row of
+hexagons, from west to east:
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{layout_row <- function(regions) \{
+  size <- regions$cellsize
+  x <- sf::st_coordinates(sf::st_point_on_surface(regions$geometry))[, 1]
+  groups <- regions$data["state"]
+  # The position of each region in the row
+  position <- order(order(groups$state, x))
+  corner <- seq(30, 330, by = 60) * pi / 180
+  hexagon <- function(i) \{
+    xy <- cbind(i * size + size / sqrt(3) * cos(corner), size / sqrt(3) * sin(corner))
+    sf::st_polygon(list(rbind(xy, xy[1, ])))
+  \}
+  tile <- sf::st_sfc(lapply(position, hexagon), crs = sf::st_crs(regions$geometry))
+  list(tile = tile, groups = groups, cellsize = size,
+       landmass = rep(1, length(tile)))
+\}
+hexmap(election, layout_row)
+}\if{html}{\out{</div>}}
+}
+
+\examples{
+library(sf)
+# The 2025 Australian federal election, in Australian Albers
+election <- st_transform(aus_election_2025, 3577)
+
+# A custom layout: the regions of each state in a row of hexagons, from
+# west to east
+layout_row <- function(regions) {
+  size <- regions$cellsize
+  x <- st_coordinates(st_point_on_surface(regions$geometry))[, 1]
+  groups <- regions$data["state"]
+  # The position of each region in the row
+  position <- order(order(groups$state, x))
+  corner <- seq(30, 330, by = 60) * pi / 180
+  hexagon <- function(i) {
+    xy <- cbind(i * size + size / sqrt(3) * cos(corner), size / sqrt(3) * sin(corner))
+    st_polygon(list(rbind(xy, xy[1, ])))
+  }
+  tile <- st_sfc(lapply(position, hexagon), crs = st_crs(regions$geometry))
+  list(tile = tile, groups = groups, cellsize = size,
+       landmass = rep(1, length(tile)))
+}
+election_row <- hexmap(election, layout_row)
+}
 \seealso{
 \code{\link[=hexmap]{hexmap()}}, \code{vignette("layouts")}
 }

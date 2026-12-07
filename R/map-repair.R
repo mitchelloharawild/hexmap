@@ -15,15 +15,15 @@
 # outer group are kept.
 #
 # Returns the tile of each region.
-#' @importFrom sf st_area st_centroid st_coordinates st_union
-repair_groups <- function(tile, geometry, group, region_land, iterations = 30 * length(tile),
+#' @importFrom sf st_centroid st_coordinates st_union
+repair_groups <- function(tile, geometry, group, region_land, cellsize,
+                          iterations = 30 * length(tile),
                           border = 0, point = NULL, warp = NULL, parent = NULL,
                           weight = c(contact = 20, border = 1, position = 0.3)) {
   piece <- as.integer(interaction(as.integer(factor(group, exclude = NULL)),
                                   region_land, drop = TRUE))
   n_piece <- max(piece)
   if (n_piece < 2 && border == 0) return(tile)
-  cellsize <- sqrt(2 * stats::median(as.numeric(st_area(tile))) / sqrt(3))
   centre <- st_centroid(tile)
   xy <- st_coordinates(centre) / cellsize
   adjacent <- hex_adjacency(centre, cellsize)

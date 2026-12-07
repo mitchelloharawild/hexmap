@@ -39,7 +39,8 @@
 #' @param layout How the hexagons, and the groups of regions, are arranged,
 #'   as a layout function such as [layout_shape()] (the default),
 #'   [layout_diffusion()], [layout_compact()] or [layout_slice()], optionally
-#'   wrapped in [layout_repair()] to fix which groups touch. The groups are
+#'   wrapped in [layout_repair()] to fix which groups touch, or a custom
+#'   layout (see the Custom layouts section of [layouts]). The groups are
 #'   given to the layout, as in `layout_shape(state)`.
 #' @param gap The width of the gap between groups, as a fraction of the
 #'   hexagon width, from 0 to 1, or a vector with one for each level of nested
@@ -102,7 +103,6 @@
 #' # the regions
 #' election <- dplyr::mutate(election, hex = hexmap(geometry))
 #'
-#' @importFrom sf st_area st_geometry st_point_on_surface
 #' @export
 hexmap <- function(object, layout = layout_shape(), gap = 0.1, island_gap = 0.5,
                    crs = NULL) {
@@ -112,49 +112,109 @@ hexmap <- function(object, layout = layout_shape(), gap = 0.1, island_gap = 0.5,
   check_number(island_gap, 0, Inf)
   object <- prepare_crs(object, crs)
   check_not_empty(object)
-  geometry <- st_geometry(object)
 
+  regions <- layout_regions(object, island_gap)
+  result <- as_layout_result(layout(regions), regions)
+  tile <- result$tile
+  gap <- level_gap(gap, result$groups)
+  if (any(gap > 0)) {
+    tile <- inset_groups(tile, result$groups, gap * result$cellsize, result$cellsize)
+  }
+  set_geometry(object, tile)
+}
+
+# The regions given to a layout (see the Custom layouts section of ?layouts)
+#' @importFrom sf st_geometry
+layout_regions <- function(object, island_gap = 0.5) {
+  geometry <- st_geometry(object)
   cellsize <- hex_cellsize(geometry, length(geometry))
-  regions <- list(
+  list(
     geometry = geometry,
     data = attribute_data(object),
     land = landmasses(geometry, cellsize, island_gap),
     cellsize = cellsize
   )
-  result <- as_layout_result(layout(regions), regions)
-  tile <- result$tile
-  gap <- level_gap(gap, result$groups)
-  if (any(gap > 0)) {
-    # Layouts may change the size of the hexagons
-    cellsize <- result$cellsize
-    if (is.null(cellsize)) cellsize <- sqrt(2 * stats::median(as.numeric(st_area(tile))) / sqrt(3))
-    tile <- inset_groups(tile, result$groups, gap * cellsize, cellsize)
-  }
-  set_geometry(object, tile)
 }
 
-# Checks and completes the result of a layout: the hexagon of each region as
-# an sfc, or a list with the hexagons as tile, and optionally the groups (a
-# data frame of levels, outermost first), cellsize (the width of the
-# hexagons), point (where each region was allocated from) and warp (a
-# function that warps geometries like the map).
+# The result of a layout (see the Custom layouts section of ?layouts), which
+# every built-in layout builds here: the hexagon of each region (tile), the
+# groups of regions (a data frame of levels, outermost first, or NULL), the
+# width of the hexagons (cellsize), the landmass of each region, and
+# optionally the point each region was placed from and a function that warps
+# geometries like the map (warp), both used by repair_groups().
+layout_result <- function(tile, groups, cellsize, landmass, point = NULL,
+                          warp = NULL) {
+  list(tile = tile, groups = groups, cellsize = cellsize, landmass = landmass,
+       point = point, warp = warp)
+}
+
+# Checks the result of a layout, which must be a list with the elements of
+# layout_result(), and completes its optional elements
+#' @importFrom sf st_crs
 as_layout_result <- function(result, regions) {
-  if (inherits(result, "sfc")) result <- list(tile = result)
-  if (!is.list(result) || !inherits(result$tile, "sfc")) {
-    stop("A layout must return the hexagon of each region as an `sfc`, or a ",
-         "list with the hexagons as `tile`.", call. = FALSE)
-  }
   n <- length(regions$geometry)
-  if (length(result$tile) != n) {
+  required <- c("tile", "groups", "cellsize", "landmass")
+  if (!is.list(result) || is.data.frame(result) || inherits(result, "sfc") ||
+      is.null(names(result)) || !all(nzchar(names(result)))) {
+    stop("A layout must return a list with elements ",
+         paste0("`", required, "`", collapse = ", "),
+         ". See the Custom layouts section of `?layouts`.", call. = FALSE)
+  }
+  unknown <- setdiff(names(result), names(formals(layout_result)))
+  if (length(unknown)) {
+    stop("The result of a layout has unknown elements: ",
+         paste0("`", unknown, "`", collapse = ", "), ".", call. = FALSE)
+  }
+  missing <- setdiff(required, names(result))
+  if (length(missing)) {
+    stop("The result of a layout is missing ",
+         paste0("`", missing, "`", collapse = ", "),
+         ". Use `groups = NULL` for no groups.", call. = FALSE)
+  }
+
+  tile <- result$tile
+  if (!inherits(tile, "sfc")) {
+    stop("The `tile` of a layout must be the hexagon of each region, as an ",
+         "`sfc`.", call. = FALSE)
+  }
+  if (length(tile) != n) {
     stop("A layout must return one hexagon for each region (", n, "), not ",
-         length(result$tile), ".", call. = FALSE)
+         length(tile), ".", call. = FALSE)
+  }
+  if (st_crs(tile) != st_crs(regions$geometry)) {
+    stop("The `tile` of a layout must be in the CRS of `regions$geometry`.",
+         call. = FALSE)
   }
   groups <- result$groups
-  if (!is.null(groups) && (!is.data.frame(groups) || nrow(groups) != n || !ncol(groups))) {
-    stop("The `groups` of a layout must be a data frame with one row for each ",
-         "region, and a column for each level of groups.", call. = FALSE)
+  if (!is.null(groups)) {
+    if (!is.data.frame(groups) || nrow(groups) != n || !ncol(groups)) {
+      stop("The `groups` of a layout must be `NULL` or a data frame with one ",
+           "row for each region, and a column for each level of groups.",
+           call. = FALSE)
+    }
+    for (k in seq_along(groups)) check_level(groups[[k]], names(groups)[k])
   }
-  result
+  cellsize <- result$cellsize
+  if (!is.numeric(cellsize) || length(cellsize) != 1 || !is.finite(cellsize) ||
+      cellsize <= 0) {
+    stop("The `cellsize` of a layout must be the width of its hexagons, as a ",
+         "positive number.", call. = FALSE)
+  }
+  landmass <- result$landmass
+  if (!is.atomic(landmass) || length(landmass) != n || anyNA(landmass)) {
+    stop("The `landmass` of a layout must give the landmass of each region, ",
+         "as a vector without missing values.", call. = FALSE)
+  }
+  point <- result$point
+  if (!is.null(point) && (!is.numeric(point) || !is.matrix(point) ||
+                          nrow(point) != n || ncol(point) != 2)) {
+    stop("The `point` of a layout must be `NULL` or a matrix with a row for ",
+         "each region and two columns.", call. = FALSE)
+  }
+  if (!is.null(result$warp) && !is.function(result$warp)) {
+    stop("The `warp` of a layout must be `NULL` or a function.", call. = FALSE)
+  }
+  layout_result(tile, groups, cellsize, landmass, point, result$warp)
 }
 
 # Projects longitude/latitude objects to an equal-area CRS centred on the data

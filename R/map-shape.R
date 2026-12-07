@@ -12,9 +12,9 @@
 # placed by the transform that matches the spread of the piece on the map to
 # the spread of its hexagons, mixed with the warp.
 #
-# Returns the tile of each region, with the points that regions were
-# allocated from as the attribute "point" and the warp as the attribute
-# "warp" (both used by repair_groups()).
+# Returns the tile of each region, the width of the hexagons (cellsize), the
+# points that regions were allocated from (point) and the warp (warp), both
+# used by repair_groups().
 #' @importFrom sf st_area st_as_sfc st_bbox st_boundary st_buffer st_centroid
 #' @importFrom sf st_coordinates st_crs st_crs<- st_intersection st_is_within_distance
 #' @importFrom sf st_length st_make_grid st_make_valid st_point_on_surface st_union
@@ -132,10 +132,7 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
     index[i] <- j[solve_assignment(to, hex)]
     allocated[i, ] <- to
   }
-  tile <- tile[index]
-  attr(tile, "point") <- allocated
-  attr(tile, "warp") <- warp
-  tile
+  list(tile = tile[index], cellsize = cellsize, point = allocated, warp = warp)
 }
 
 # Finds a diffusion cartogram that resizes each shape in proportion to n, and

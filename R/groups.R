@@ -77,19 +77,18 @@ level_gap <- function(gap, groups) {
   rep_len(gap, ncol(groups))
 }
 
-# Completes the result of a layout that placed only the outermost groups:
-# the hexagons of each group are split between its inner groups, level by
-# level, and (with iterations) the borders between inner groups are repaired.
-nest_result <- function(result, groups, regions, iterations = 0) {
-  if (!is.null(groups) && ncol(groups) > 1) {
-    result$tile <- nest_tiles(result$tile, groups, regions$land$landmass,
-                              result$point, from = 2)
-    if (iterations > 0) {
-      result$groups <- groups
-      result <- repair_levels(result, regions, from = 2, iterations = iterations)
-    }
+# Completes the result of a layout (see layout_result()) that placed only
+# the outermost groups: the hexagons of each group are split between its
+# inner groups, level by level, and (with iterations) the borders between
+# inner groups are repaired.
+nest_result <- function(result, regions, iterations = 0) {
+  groups <- result$groups
+  if (is.null(groups) || ncol(groups) < 2) return(result)
+  result$tile <- nest_tiles(result$tile, groups, result$landmass, result$cellsize,
+                            result$point, from = 2)
+  if (iterations > 0) {
+    result <- repair_levels(result, regions, from = 2, iterations = iterations)
   }
-  result$groups <- groups
   result
 }
 
@@ -98,10 +97,9 @@ nest_result <- function(result, groups, regions, iterations = 0) {
 # with the inner group of the region placed on it, the inner groups are made
 # contiguous, and the regions of each inner group are placed on its hexagons
 # nearest to their points (or to the hexagons they had).
-#' @importFrom sf st_area st_centroid st_coordinates
-nest_tiles <- function(tile, groups, landmass, point = NULL, from = 2) {
+#' @importFrom sf st_centroid st_coordinates
+nest_tiles <- function(tile, groups, landmass, cellsize, point = NULL, from = 2) {
   if (from > ncol(groups)) return(tile)
-  cellsize <- sqrt(2 * stats::median(as.numeric(st_area(tile))) / sqrt(3))
   for (k in seq(from, ncol(groups))) {
     centre <- st_centroid(tile)
     xy <- st_coordinates(centre)
@@ -126,24 +124,26 @@ nest_tiles <- function(tile, groups, landmass, point = NULL, from = 2) {
   tile
 }
 
-# Repairs the borders between groups at each level from `from` inwards (see
-# repair_groups()). Inner groups only swap hexagons with groups of the same
-# outer group, and are split again within any outer group that changed.
+# Repairs the borders between groups of the result of a layout at each level
+# from `from` inwards (see repair_groups()), on the layout's landmasses.
+# Inner groups only swap hexagons with groups of the same outer group, and
+# are split again within any outer group that changed.
 repair_levels <- function(result, regions, from = 1, iterations = 30, border = 0) {
   groups <- result$groups
   n_level <- if (is.null(groups)) 1 else ncol(groups)
-  landmass <- regions$land$landmass
+  landmass <- result$landmass
   n <- length(regions$geometry)
   for (k in seq(from, n_level)) {
     key <- if (is.null(groups)) rep(1L, n) else nest_key(groups, k)
     parent <- if (k > 1) nest_key(groups, k - 1)
     result$tile <- repair_groups(result$tile, regions$geometry, key, landmass,
-                                 iterations = round(iterations * n),
+                                 result$cellsize, iterations = round(iterations * n),
                                  border = if (k == n_level) border else 0,
                                  point = result$point, warp = result$warp,
                                  parent = parent)
     if (k < n_level) {
-      result$tile <- nest_tiles(result$tile, groups, landmass, result$point, from = k + 1)
+      result$tile <- nest_tiles(result$tile, groups, landmass, result$cellsize,
+                                result$point, from = k + 1)
     }
   }
   result

@@ -7,13 +7,12 @@
 # groups are kept, and with weight proximity, which group's regions are
 # nearest. If that can't keep each group's tiles contiguous, they are split by
 # the regions' optimal allocation instead.
-#' @importFrom sf st_area st_centroid st_coordinates
+#' @importFrom sf st_centroid st_coordinates
 allocate_tiles <- function(point, tile, group, region_block, tile_block,
-                           group_shape, proximity) {
+                           group_shape, proximity, cellsize) {
   from <- st_coordinates(point)
   centre <- st_centroid(tile)
   to <- st_coordinates(centre)
-  cellsize <- sqrt(2 * stats::median(as.numeric(st_area(tile))) / sqrt(3))
   group <- as.integer(factor(group, exclude = NULL))
 
   index <- integer(length(point))

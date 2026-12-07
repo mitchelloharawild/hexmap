@@ -421,10 +421,7 @@ test_that("nested groups are selected columns, outermost first", {
   cols <- c("state", "half")
   expect_equal(hexmap(ced, layout_compact(all_of(cols))), nested)
   # The order of the selection is the order of the levels
-  groups <- layout_compact(c(half, state))(list(
-    geometry = sf::st_geometry(ced), data = sf::st_drop_geometry(ced),
-    land = landmasses(sf::st_geometry(ced), cellsize, 0.5), cellsize = cellsize
-  ))$groups
+  groups <- layout_compact(c(half, state))(layout_regions(ced))$groups
   expect_named(groups, c("half", "state"))
 })
 
@@ -517,18 +514,99 @@ test_that("gap can differ between levels of nested groups", {
   expect_equal(between(nsw & hex$half == "north", nsw & hex$half == "south"), 0)
 })
 
-test_that("custom layouts can return hexagons or a list with groups", {
+test_that("every layout returns the standard result", {
+  regions <- layout_regions(ced)
+  for (layout in list(layout_shape(c(state, half)), layout_diffusion(state),
+                      layout_compact(state), layout_slice(c(state, half)),
+                      layout_repair(layout_compact(state)), layout_compact())) {
+    result <- layout(regions)
+    expect_named(result, c("tile", "groups", "cellsize", "landmass", "point", "warp"))
+    expect_identical(as_layout_result(result, regions), result)
+    # The hexagons are cellsize wide
+    area <- as.numeric(sf::st_area(result$tile))
+    expect_equal(area, rep(sqrt(3) / 2 * result$cellsize^2, nrow(ced)), tolerance = 1e-6)
+    # Tasmania is a separate landmass
+    expect_length(unique(result$landmass), 2)
+  }
+  expect_null(layout_compact()(regions)$groups)
+  expect_named(layout_slice(c(state, half))(regions)$groups, c("state", "half"))
+  # Layouts that warp the map give the points regions were placed from
+  result <- layout_diffusion(state)(regions)
+  expect_equal(dim(result$point), c(nrow(ced), 2))
+  expect_true(is.function(result$warp))
+})
+
+test_that("custom layouts return a list with the hexagons, groups, cellsize and landmasses", {
   compact <- layout_compact(state)
-  plain <- function(regions) compact(regions)$tile
+  plain <- function(regions) {
+    result <- compact(regions)
+    list(tile = result$tile, groups = NULL, cellsize = result$cellsize,
+         landmass = result$landmass)
+  }
   expect_equal(hexmap(ced, plain), hexmap(ced, compact, gap = 0))
   # Groups returned by the layout are separated by gaps and can be repaired
-  grouped <- function(regions) list(tile = plain(regions), groups = regions$data["state"])
-  expect_equal(hexmap(ced, grouped), hexmap(ced, layout_compact(state)))
-  expect_equal(hexmap(ced, layout_repair(grouped)),
-               hexmap(ced, layout_repair(layout_compact(state))))
+  grouped <- function(regions) {
+    result <- plain(regions)
+    result$groups <- regions$data["state"]
+    result
+  }
+  expect_equal(hexmap(ced, grouped), hexmap(ced, compact))
+  expect_equal(hexmap(ced, layout_repair(grouped)), hexmap(ced, layout_repair(compact)))
 
-  expect_error(hexmap(ced, function(regions) 1), "must return the hexagon")
-  expect_error(hexmap(ced, function(regions) plain(regions)[1:3]), "one hexagon for each region")
-  expect_error(hexmap(ced, function(regions) list(tile = plain(regions), groups = 1)),
-               "must be a data frame")
+  # The example of a custom layout in ?layouts
+  layout_row <- function(regions) {
+    size <- regions$cellsize
+    x <- sf::st_coordinates(sf::st_point_on_surface(regions$geometry))[, 1]
+    groups <- regions$data["state"]
+    position <- order(order(groups$state, x))
+    corner <- seq(30, 330, by = 60) * pi / 180
+    hexagon <- function(i) {
+      xy <- cbind(i * size + size / sqrt(3) * cos(corner), size / sqrt(3) * sin(corner))
+      sf::st_polygon(list(rbind(xy, xy[1, ])))
+    }
+    tile <- sf::st_sfc(lapply(position, hexagon), crs = sf::st_crs(regions$geometry))
+    list(tile = tile, groups = groups, cellsize = size,
+         landmass = rep(1, length(tile)))
+  }
+  hex <- hexmap(ced, layout_row, gap = 0)
+  expect_length(unique(sf::st_geometry(hex)), nrow(ced))
+  expect_true(all(group_pieces(hex, hex$state) == 1))
+  # The gap is a fraction of the cellsize the layout gives
+  hex <- hexmap(ced, layout_row, gap = 0.2)
+  states <- split(sf::st_geometry(hex), hex$state)
+  between <- sf::st_distance(sf::st_union(states$NSW), sf::st_union(states$NT))
+  expect_equal(as.numeric(between), 0.2 * cellsize, tolerance = 1e-6)
+})
+
+test_that("the results of custom layouts are validated", {
+  # The compact layout with one element of its result replaced
+  replace <- function(name, value) {
+    function(regions) {
+      result <- layout_compact(state)(regions)
+      result[name] <- list(if (is.function(value)) value(result) else value)
+      result
+    }
+  }
+  expect_error(hexmap(ced, function(regions) 1), "must return a list with elements")
+  expect_error(hexmap(ced, function(regions) layout_compact()(regions)$tile),
+               "must return a list with elements")
+  expect_error(hexmap(ced, function(regions) layout_compact()(regions)[c("tile", "cellsize")]),
+               "missing `groups`, `landmass`")
+  expect_error(hexmap(ced, replace("gap", 0.1)), "unknown elements: `gap`")
+  expect_error(hexmap(ced, replace("tile", 1)), "`tile` of a layout must be")
+  expect_error(hexmap(ced, replace("tile", function(result) result$tile[1:3])),
+               "one hexagon for each region")
+  expect_error(hexmap(ced, replace("tile", function(result) sf::st_set_crs(result$tile, NA))),
+               "in the CRS of `regions\\$geometry`")
+  expect_error(hexmap(ced, replace("groups", 1)), "must be `NULL` or a data frame")
+  expect_error(hexmap(ced, replace("groups", data.frame(state = rep(NA, nrow(ced))))),
+               "must not contain missing values")
+  expect_error(hexmap(ced, replace("cellsize", -1)), "`cellsize` of a layout")
+  expect_error(hexmap(ced, replace("cellsize", c(1, 2))), "`cellsize` of a layout")
+  expect_error(hexmap(ced, replace("landmass", 1)), "`landmass` of a layout")
+  expect_error(hexmap(ced, replace("point", matrix(0, 2, 2))), "`point` of a layout")
+  expect_error(hexmap(ced, replace("warp", 1)), "`warp` of a layout")
+  # Optional elements can be left out
+  expect_equal(hexmap(ced, function(regions) layout_compact(state)(regions)[1:4]),
+               hexmap(ced, layout_compact(state)))
 })
