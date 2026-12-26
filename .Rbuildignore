@@ -11,3 +11,4 @@
 ^hex$
 ^\.claude$
 ^Rplots\.pdf$
+^src/.*\.(o|so|dll)$

@@ -27,7 +27,6 @@ License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports:
-    clue,
     rlang,
     sf,
     stats,
@@ -36,6 +35,8 @@ URL: https://pkg.mitchelloharawild.com/hexmap/, https://github.com/mitchellohara
 BugReports: https://github.com/mitchelloharawild/hexmap/issues
 Depends:
     R (>= 4.1)
+LinkingTo:
+    cpp11
 LazyData: true
 Suggests:
     dplyr,

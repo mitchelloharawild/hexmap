@@ -97,7 +97,7 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
       i <- which(land$landmass == b)
       j <- which(hex_land == b)
       split <- cost[j, piece[i], drop = FALSE]
-      label[j] <- piece[i][as.integer(clue::solve_LSAP(split - min(split)))]
+      label[j] <- piece[i][assign_columns(split)]
       label[j] <- contiguous_groups(label[j], hex_adjacency(centre[j], cellsize))
     }
     if (round == 4) break

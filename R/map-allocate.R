@@ -46,7 +46,13 @@ allocate_tiles <- function(point, tile, group, region_block, tile_block,
 
 # Minimises the total squared distance between points in from and to
 solve_assignment <- function(from, to) {
-  as.integer(clue::solve_LSAP(squared_distance(from, to)))
+  assign_columns(squared_distance(from, to))
+}
+
+# The column of a cost matrix to assign to each row, with the lowest total cost
+# and each column used once (see src/assignment.cpp)
+assign_columns <- function(cost) {
+  solve_transport(cost, rep(1L, ncol(cost)))
 }
 
 squared_distance <- function(from, to) {
@@ -72,7 +78,7 @@ nearest_shape_groups <- function(group, group_shape, centre, point = NULL, proxi
     }
   }
   column <- match(group, groups)
-  group[as.integer(clue::solve_LSAP(cost[, column, drop = FALSE]))]
+  group[assign_columns(cost[, column, drop = FALSE])]
 }
 
 # Relabels tiles so that each group's tiles are contiguous, keeping the number

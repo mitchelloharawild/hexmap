@@ -57,7 +57,7 @@ repair_groups <- function(tile, geometry, group, region_land, cellsize,
     j <- which(best == p)
     cost <- squared_distance(from[i, , drop = FALSE], xy[j, , drop = FALSE])
     if (border > 0) cost <- cost + border * extra(i, j)
-    tile[i] <- original[j][as.integer(clue::solve_LSAP(cost))]
+    tile[i] <- original[j][assign_columns(cost)]
   }
   tile
 }
