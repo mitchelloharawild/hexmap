@@ -25,6 +25,10 @@ reference:
   - layout_diffusion
   - layout_compact
   - layout_slice
+- title: Quality
+  desc: Measure how well a hexagon map keeps the original map.
+  contents:
+  - hexmap_quality
 - title: Data
   contents:
   - aus_election_2025

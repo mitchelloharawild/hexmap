@@ -153,6 +153,25 @@ sapply(list(shaped = shaped, diffusion = diffusion,
 
 Across the whole map, the shape and diffusion layouts move regions by about the same distance from where they are on the map. The shape layout keeps regions in order within groups, while the diffusion layout keeps more of the outline.
 
+## Measuring a map
+
+`hexmap_quality()` measures how well a hexagon map keeps the original map, which helps to compare layouts and their settings on your own map. It gives the mean distance that regions move (in hexagon widths, after fitting the map to the hexagons), the share of neighbouring regions that are still neighbours, and the number of pairs of groups that touch on only the map (missing) or only the hexagons (extra):
+
+```{r quality}
+maps <- list(shaped = shaped, diffusion = diffusion, compact = compact, slice = slice)
+do.call(rbind, lapply(maps, function(hex) hexmap_quality(hex, election, state)))
+```
+
+With `regions = TRUE`, it measures each region instead, to show where a map is least accurate:
+
+```{r quality-regions}
+quality <- hexmap_quality(shaped, election, state, regions = TRUE)
+ggplot(cbind(shaped, quality)) +
+  geom_sf(aes(fill = displacement), colour = "white", linewidth = 0.1) +
+  scale_fill_viridis_c(name = "Hexagon widths\nmoved") +
+  theme_void()
+```
+
 ## Nested groups
 
 Selecting several columns as groups nests them, outermost first, to keep regions together within each group. Here, each state's divisions are split into those within 60 km of its capital city and the rest of the state:
