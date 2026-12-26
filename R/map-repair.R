@@ -75,7 +75,9 @@ repair_weight <- function(contact = 20, compactness = 1, position = 0.3) {
 # Each swap gives a hexagon on a border to the piece across it, and takes
 # back a hexagon of that piece that touches the first piece, so the number of
 # hexagons of each piece is kept, and swaps that split a piece into more parts
-# are refused. Only pieces that are swappable (a matrix) swap hexagons.
+# are refused. Only pieces that are swappable (a matrix) swap hexagons. The
+# swaps are made by src/anneal.cpp, with R's random numbers (set.seed() makes
+# them repeat).
 #
 # The cost minimised is the contacts that are wrong, weighted by contact, plus
 # the cost of the arrangement. Pieces that touch but shouldn't count once, and
@@ -93,72 +95,14 @@ repair_weight <- function(contact = 20, compactness = 1, position = 0.3) {
 anneal_borders <- function(label, adjacent, xy, neighbour, iterations,
                            weight = repair_weight(), swappable = NULL, cost = NULL) {
   n_piece <- nrow(neighbour)
+  if (iterations < 1) return(label)
   if (is.null(swappable)) swappable <- matrix(TRUE, n_piece, n_piece)
-  edge <- cbind(rep(seq_along(adjacent), lengths(adjacent)), unlist(adjacent))
-  edge <- edge[edge[, 1] < edge[, 2], , drop = FALSE]
-  # Nothing to do without pieces that touch and may swap hexagons
-  a <- label[edge[, 1]]
-  b <- label[edge[, 2]]
-  if (iterations < 1 || !any(a != b & swappable[cbind(a, b)])) return(label)
-
-  size <- tabulate(label, n_piece)
-  start <- rowsum(xy, label) / size
-  total <- function(label) {
-    a <- label[edge[, 1]]
-    b <- label[edge[, 2]]
-    cut <- a != b
-    touch <- matrix(FALSE, n_piece, n_piece)
-    touch[cbind(c(a[cut], b[cut]), c(b[cut], a[cut]))] <- TRUE
-    wrong <- sum(touch & !neighbour) / 2 + sum(cut & !neighbour[cbind(a, b)]) / 2
-    for (p in which(neighbour & !touch & upper.tri(touch))) {
-      pq <- arrayInd(p, dim(touch))
-      from <- xy[label == pq[1], , drop = FALSE]
-      to <- xy[label == pq[2], , drop = FALSE]
-      wrong <- wrong + sqrt(min(outer(from[, 1], to[, 1], "-")^2 +
-                                  outer(from[, 2], to[, 2], "-")^2))
-    }
-    arrangement <- if (is.null(cost)) {
-      drift <- sum(size * rowSums((rowsum(xy, label) / size - start)^2))
-      weight[["compactness"]] * sum(cut) + weight[["position"]] * drift
-    } else {
-      sum(cost[cbind(seq_along(label), label)])
-    }
-    weight[["contact"]] * wrong + arrangement
-  }
-  pieces <- function(label, p) max(0L, connected_components(adjacent, which(label == p)))
-
-  # Random swaps, with R's random numbers (set.seed() makes them repeat). The
-  # temperature falls linearly from 5 (in units of the cost) to near 0.
-  current <- total(label)
-  best <- label
-  lowest <- current
-  for (iter in seq_len(iterations)) {
-    temperature <- 5 * (1 - iter / iterations) + 0.01
-    # A hexagon on a border, and a hexagon across it that touches its piece
-    i <- sample.int(length(label), 1)
-    across <- adjacent[[i]][label[adjacent[[i]]] != label[i] &
-                              swappable[label[adjacent[[i]]], label[i]]]
-    if (!length(across)) next
-    a <- label[i]
-    b <- label[across[sample.int(length(across), 1)]]
-    candidate <- which(label == b)
-    candidate <- candidate[vapply(adjacent[candidate], function(k) any(label[k] == a),
-                                  logical(1))]
-    j <- candidate[sample.int(length(candidate), 1)]
-    swapped <- label
-    swapped[c(i, j)] <- c(b, a)
-    if (pieces(swapped, a) > pieces(label, a) || pieces(swapped, b) > pieces(label, b)) next
-    proposed <- total(swapped)
-    if (proposed <= current || stats::runif(1) < exp((current - proposed) / temperature)) {
-      label <- swapped
-      current <- proposed
-      if (current < lowest) {
-        best <- label
-        lowest <- current
-      }
-    }
-  }
-  best
+  if (is.null(cost)) cost <- matrix(0, 0, n_piece)
+  # The temperature falls linearly from 5 (in units of the cost) to near 0
+  anneal_swaps(label, adjacent, xy, neighbour, swappable, cost,
+               iterations = iterations, temperature = 5,
+               contact = weight[["contact"]], compactness = weight[["compactness"]],
+               position = weight[["position"]])
 }
 
 # Returns a function giving the cost of placing regions i on hexagons j (the

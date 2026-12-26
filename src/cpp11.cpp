@@ -5,6 +5,13 @@
 #include "cpp11/declarations.hpp"
 #include <R_ext/Visibility.h>
 
+// anneal.cpp
+cpp11::writable::integers anneal_swaps(cpp11::integers label, cpp11::list adjacent, cpp11::doubles_matrix<> xy, cpp11::logicals_matrix<> neighbour, cpp11::logicals_matrix<> swappable, cpp11::doubles_matrix<> cost, double iterations, double temperature, double contact, double compactness, double position);
+extern "C" SEXP _hexmap_anneal_swaps(SEXP label, SEXP adjacent, SEXP xy, SEXP neighbour, SEXP swappable, SEXP cost, SEXP iterations, SEXP temperature, SEXP contact, SEXP compactness, SEXP position) {
+  BEGIN_CPP11
+    return cpp11::as_sexp(anneal_swaps(cpp11::as_cpp<cpp11::decay_t<cpp11::integers>>(label), cpp11::as_cpp<cpp11::decay_t<cpp11::list>>(adjacent), cpp11::as_cpp<cpp11::decay_t<cpp11::doubles_matrix<>>>(xy), cpp11::as_cpp<cpp11::decay_t<cpp11::logicals_matrix<>>>(neighbour), cpp11::as_cpp<cpp11::decay_t<cpp11::logicals_matrix<>>>(swappable), cpp11::as_cpp<cpp11::decay_t<cpp11::doubles_matrix<>>>(cost), cpp11::as_cpp<cpp11::decay_t<double>>(iterations), cpp11::as_cpp<cpp11::decay_t<double>>(temperature), cpp11::as_cpp<cpp11::decay_t<double>>(contact), cpp11::as_cpp<cpp11::decay_t<double>>(compactness), cpp11::as_cpp<cpp11::decay_t<double>>(position)));
+  END_CPP11
+}
 // assignment.cpp
 cpp11::writable::integers solve_transport(cpp11::doubles_matrix<> cost, cpp11::integers capacity);
 extern "C" SEXP _hexmap_solve_transport(SEXP cost, SEXP capacity) {
@@ -15,7 +22,8 @@ extern "C" SEXP _hexmap_solve_transport(SEXP cost, SEXP capacity) {
 
 extern "C" {
 static const R_CallMethodDef CallEntries[] = {
-    {"_hexmap_solve_transport", (DL_FUNC) &_hexmap_solve_transport, 2},
+    {"_hexmap_anneal_swaps",    (DL_FUNC) &_hexmap_anneal_swaps,    11},
+    {"_hexmap_solve_transport", (DL_FUNC) &_hexmap_solve_transport,  2},
     {NULL, NULL, 0}
 };
 }
