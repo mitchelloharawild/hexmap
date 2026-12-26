@@ -38,3 +38,15 @@ test_that("assignments work without a choice, and need finite square costs", {
   }
   expect_error(assign_columns(matrix(0, 2, 3)), "capacities")
 })
+
+test_that("tiles split between groups cost as little as assigning them to regions", {
+  set.seed(1)
+  for (size in list(3L, c(2L, 2L, 1L), c(1L, 4L, 1L), c(0L, 3L, 2L))) {
+    cost <- matrix(stats::rnorm(sum(size) * length(size)), sum(size))
+    group <- split_tiles(cost, size)
+    expect_identical(tabulate(group, length(size)), size)
+    region <- cost[, rep(seq_along(size), size), drop = FALSE]
+    expect_equal(sum(cost[cbind(seq_along(group), group)]), lowest_cost(region))
+  }
+  expect_error(split_tiles(matrix(0, 3, 2), c(1L, 1L)), "capacities")
+})

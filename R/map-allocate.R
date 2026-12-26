@@ -59,6 +59,14 @@ squared_distance <- function(from, to) {
   outer(from[, 1], to[, 1], "-")^2 + outer(from[, 2], to[, 2], "-")^2
 }
 
+# The group of each tile (a column of cost), with size[k] tiles for group k and
+# the lowest total cost. This is the same as assigning tiles to regions with a
+# column for each region of a group, but is much faster (see
+# src/assignment.cpp).
+split_tiles <- function(cost, size) {
+  solve_transport(cost, size)
+}
+
 # Splits tiles between groups, with one tile for each region, minimising the
 # total squared distance between tiles and the shape of their group, plus
 # proximity times the squared distance to the nearest point of the group. The
@@ -77,8 +85,7 @@ nearest_shape_groups <- function(group, group_shape, centre, point = NULL, proxi
       cost[, k] <- cost[, k] + proximity * apply(near, 1, min)
     }
   }
-  column <- match(group, groups)
-  group[assign_columns(cost[, column, drop = FALSE])]
+  groups[split_tiles(cost, tabulate(match(group, groups)))]
 }
 
 # Relabels tiles so that each group's tiles are contiguous, keeping the number

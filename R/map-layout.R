@@ -84,11 +84,11 @@ compact_tiles <- function(geometry, group, region_land, cellsize, anchor = NULL,
     j <- order(outside)[seq_along(i)]
 
     # Split the hexagons between groups, nearest to each group's centre
-    from <- centre[region_piece[i], , drop = FALSE]
-    j <- j[solve_assignment(from, to[j, , drop = FALSE])]
+    cost <- squared_distance(to[j, , drop = FALSE], centre[p, , drop = FALSE])
+    tile_group <- p[split_tiles(cost, size[p])]
 
     # Make each group's hexagons contiguous, then allocate them to regions
-    tile_group <- contiguous_groups(region_piece[i], lapply(adjacent[j], function(k) {
+    tile_group <- contiguous_groups(tile_group, lapply(adjacent[j], function(k) {
       k <- match(k, j)
       k[!is.na(k)]
     }))

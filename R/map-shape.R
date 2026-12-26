@@ -96,8 +96,9 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
     for (b in unique(land$landmass)) {
       i <- which(land$landmass == b)
       j <- which(hex_land == b)
-      split <- cost[j, piece[i], drop = FALSE]
-      label[j] <- piece[i][assign_columns(split)]
+      p <- unique(piece[i])
+      split <- split_tiles(cost[j, p, drop = FALSE], size[p])
+      label[j] <- p[split]
       label[j] <- contiguous_groups(label[j], hex_adjacency(centre[j], cellsize))
     }
     if (round == 4) break
