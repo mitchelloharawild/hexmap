@@ -143,15 +143,33 @@ repair_levels <- function(result, regions, from = 1, iterations = 30, border = 0
   for (k in levels) {
     key <- if (is.null(groups)) rep(1L, n) else nest_key(groups, k)
     parent <- if (k > 1) nest_key(groups, k - 1)
-    result$tile <- repair_groups(result$tile, regions$geometry, key, landmass,
-                                 result$cellsize, iterations = round(iterations * n),
-                                 border = if (k == n_level) border else 0,
-                                 weight = weight, point = point, warp = warp,
-                                 parent = parent)
-    if (k < n_level) {
-      result$tile <- nest_tiles(result$tile, groups, landmass, result$cellsize,
-                                point, from = k + 1)
+    repair <- function() {
+      repair_groups(result$tile, regions$geometry, key, landmass,
+                    result$cellsize, iterations = round(iterations * n),
+                    border = if (k == n_level) border else 0,
+                    weight = weight, point = point, warp = warp, parent = parent)
     }
+    if (k == n_level) {
+      result$tile <- repair()
+      next
+    }
+    # The hexagons of a repaired group can have a shape that no split between
+    # its inner groups keeps contiguous (nest_tiles() then warns), so repair it
+    # again, with other random swaps, a few times before accepting that
+    attempts <- if (iterations > 0) 5 else 1
+    for (attempt in seq_len(attempts)) {
+      contiguous <- TRUE
+      repaired <- repair()
+      tile <- withCallingHandlers(
+        nest_tiles(repaired, groups, landmass, result$cellsize, point, from = k + 1),
+        warning = function(w) {
+          contiguous <<- FALSE
+          if (attempt < attempts) invokeRestart("muffleWarning")
+        }
+      )
+      if (contiguous) break
+    }
+    result$tile <- tile
   }
   result
 }
