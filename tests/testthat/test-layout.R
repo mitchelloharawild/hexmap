@@ -46,6 +46,7 @@ test_that("layout arguments are validated when the layout is created", {
   expect_error(layout_shape(resolution = 8), "`resolution`")
   for (layout in list(layout_shape, layout_diffusion, layout_compact, layout_slice)) {
     expect_error(layout(iterations = -1), "`iterations` must be a number")
+    expect_error(layout(iterations = Inf), "`iterations` must be finite")
     expect_error(layout(border = -1), "`border` must be a number")
     expect_error(layout(contact = -1), "`contact` must be a number")
     expect_error(layout(compactness = "a"), "`compactness` must be a number")

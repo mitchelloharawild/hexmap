@@ -872,6 +872,7 @@ check_tree_groups <- function(node, groups, within, path = character()) {
 # the weights of its cost (see anneal_borders())
 check_repair <- function(iterations, contact, compactness, position, border) {
   check_number(iterations, 0, Inf)
+  if (is.infinite(iterations)) stop("`iterations` must be finite.", call. = FALSE)
   check_number(contact, 0, Inf)
   check_number(compactness, 0, Inf)
   check_number(position, 0, Inf)
