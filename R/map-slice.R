@@ -58,15 +58,12 @@ slice_tiles <- function(geometry, groups, region_land, cellsize, anchor = NULL,
   box <- st_bbox(geometry)
   box[] <- box + c(-1, -1, 1, 1) * cellsize * (sqrt(length(geometry)) + 4 + 2 * spacing)
   lattice <- st_make_grid(st_as_sfc(box), cellsize = cellsize, square = FALSE)
-  to <- st_coordinates(st_centroid(lattice))
+  hex_centre <- st_centroid(lattice)
+  to <- st_coordinates(hex_centre)
+  adjacent <- hex_adjacency(hex_centre, cellsize)
   # Integer positions: half hexagon steps across, and rows upwards
   across <- round((to[, 1] - min(to[, 1])) / (cellsize / 2))
   row <- round((to[, 2] - min(to[, 2])) / row_height)
-  key <- paste(across, row)
-  adjacent <- lapply(seq_along(lattice), function(j) {
-    k <- match(paste(across[j] + c(-2, 2, -1, 1, -1, 1), row[j] + c(0, 0, -1, -1, 1, 1)), key)
-    k[!is.na(k)]
-  })
   in_row <- split(seq_along(lattice), row)
 
   # A block of n hexagons with the given aspect ratio centred on xy, with

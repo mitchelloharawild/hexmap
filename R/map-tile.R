@@ -105,11 +105,13 @@ near_tiles <- function(chosen, adjacent, steps) {
   chosen
 }
 
-# Neighbouring hexagons have centres one cellsize apart
-#' @importFrom sf st_is_within_distance
+# Neighbouring hexagons have centres one cellsize apart. They are found from
+# their coordinates rather than their positions in a lattice, so hexagons can be
+# on different lattices.
+#' @importFrom sf st_coordinates
 hex_adjacency <- function(centre, cellsize) {
-  near <- st_is_within_distance(centre, dist = 1.2 * cellsize)
-  lapply(seq_along(near), function(i) setdiff(near[[i]], i))
+  if (!length(centre)) return(list())
+  nearby_points(st_coordinates(centre), 1.2 * cellsize)
 }
 
 # Labels the connected components of a graph given as an adjacency list,
