@@ -35,10 +35,12 @@ repair_groups <- function(tile, geometry, group, region_land, cellsize,
     # Pieces that may swap hexagons: those of the same outer group and landmass
     if (is.null(parent)) parent <- rep(1L, length(piece))
     swappable <- outer(parent[first], parent[first], "==") & same_land
-    # Anneal the hexagons in order of position, so that the result doesn't
-    # depend on the order of the regions (which inner groups change)
+    # Anneal the hexagons (and their neighbours) in order of position, so that
+    # the result doesn't depend on the order of the regions (which inner groups
+    # change)
     o <- order(xy[, 1], xy[, 2])
-    best[o] <- anneal_borders(piece[o], lapply(adjacent[o], match, o), xy[o, , drop = FALSE],
+    near <- lapply(adjacent[o], function(k) sort(match(k, o)))
+    best[o] <- anneal_borders(piece[o], near, xy[o, , drop = FALSE],
                               neighbour, iterations, weight, swappable = swappable)
   }
 
