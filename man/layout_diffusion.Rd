@@ -31,9 +31,9 @@ to its number of regions, distorting the outline). Each group's area is
 warped to \code{area^(1 - cartogram) * size^cartogram}, where \code{size} is its
 area in proportion to its number of regions.}
 
-\item{resolution}{The width of the grid used to find the diffusion
-cartogram, in cells (at least 16). Larger grids are more accurate for
-small groups but slower.}
+\item{resolution}{The width of the grid used to find the cartogram, in
+cells (at least 16). Larger grids are more accurate for small groups but
+slower.}
 
 \item{proximity}{How much to keep each group's hexagons near its regions,
 from 0 upwards. Unless \code{cartogram = 1}, groups don't cover the area their
@@ -94,13 +94,16 @@ hexagons of different landmasses, as a whole number from 0 upwards. With
 A layout function, for the \code{layout} argument of \code{\link[=hexmap]{hexmap()}}.
 }
 \description{
-Warps the map with a diffusion cartogram (Gastner & Newman, 2004), which
-grows or shrinks each group while keeping its shape and its borders with
-other groups. The hexagons tile the warped map, and are split between
-groups along the warped borders. \code{cartogram} sets how far the map is
-warped: with \code{cartogram = 0} the outline of the map is kept and groups are
-squeezed into it, while with \code{cartogram = 1} the area of each group is
-proportional to its number of regions and the outline is distorted to fit.
+Warps the map with a flow-based cartogram (Gastner, Seguy & More, 2018),
+which grows or shrinks each group while keeping its shape and its borders
+with other groups. This is a faster successor of the diffusion cartogram
+(Gastner & Newman, 2004) that the layout is named after: in both, density
+spreads out from crowded groups until it is even, moving the map with it.
+The hexagons tile the warped map, and are split between groups along the
+warped borders. \code{cartogram} sets how far the map is warped: with
+\code{cartogram = 0} the outline of the map is kept and groups are squeezed into
+it, while with \code{cartogram = 1} the area of each group is proportional to its
+number of regions and the outline is distorted to fit.
 }
 \details{
 Without groups, the single group is kept close to the outline of the map,
@@ -219,4 +222,8 @@ election_hex <- hexmap(election, layout_diffusion(state, cartogram = 0.5))
 Gastner, M. T., & Newman, M. E. J. (2004). Diffusion-based method for
 producing density-equalizing maps. \emph{Proceedings of the National Academy of
 Sciences}, 101(20), 7499--7504.
+
+Gastner, M. T., Seguy, V., & More, P. (2018). Fast flow-based algorithm for
+creating density-equalizing map projections. \emph{Proceedings of the National
+Academy of Sciences}, 115(10), E2156--E2164. \doi{10.1073/pnas.1712674115}
 }

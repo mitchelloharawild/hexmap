@@ -9,7 +9,7 @@
 #'
 #' * [layout_shape()] (the default) lays out the groups first, then the
 #'   regions within each group, so that each group keeps its own shape.
-#' * [layout_diffusion()] warps the map with a diffusion cartogram, keeping
+#' * [layout_diffusion()] warps the map with a flow-based cartogram, keeping
 #'   more of the outline of the map.
 #' * [layout_compact()] draws each group as a compact block of hexagons.
 #' * [layout_slice()] cuts the map into groups with straight borders.
@@ -153,7 +153,7 @@
 #' * `island_spacing` (every layout) is the least number of empty hexagons
 #'   between the hexagons of different landmasses.
 #' * `resolution` ([layout_shape()], [layout_diffusion()]) is the size of
-#'   the grid used to find the diffusion cartogram.
+#'   the grid used to find the cartogram.
 #' * `anchor` ([layout_compact()], [layout_slice()]) moves where groups are
 #'   placed relative to each other. See the Anchors section.
 #'
@@ -266,13 +266,16 @@ NULL
 
 #' Diffusion cartogram layout
 #'
-#' Warps the map with a diffusion cartogram (Gastner & Newman, 2004), which
-#' grows or shrinks each group while keeping its shape and its borders with
-#' other groups. The hexagons tile the warped map, and are split between
-#' groups along the warped borders. `cartogram` sets how far the map is
-#' warped: with `cartogram = 0` the outline of the map is kept and groups are
-#' squeezed into it, while with `cartogram = 1` the area of each group is
-#' proportional to its number of regions and the outline is distorted to fit.
+#' Warps the map with a flow-based cartogram (Gastner, Seguy & More, 2018),
+#' which grows or shrinks each group while keeping its shape and its borders
+#' with other groups. This is a faster successor of the diffusion cartogram
+#' (Gastner & Newman, 2004) that the layout is named after: in both, density
+#' spreads out from crowded groups until it is even, moving the map with it.
+#' The hexagons tile the warped map, and are split between groups along the
+#' warped borders. `cartogram` sets how far the map is warped: with
+#' `cartogram = 0` the outline of the map is kept and groups are squeezed into
+#' it, while with `cartogram = 1` the area of each group is proportional to its
+#' number of regions and the outline is distorted to fit.
 #'
 #' Without groups, the single group is kept close to the outline of the map,
 #' and each region is placed on the hexagon that minimises the total squared
@@ -295,9 +298,9 @@ NULL
 #'   to its number of regions, distorting the outline). Each group's area is
 #'   warped to `area^(1 - cartogram) * size^cartogram`, where `size` is its
 #'   area in proportion to its number of regions.
-#' @param resolution The width of the grid used to find the diffusion
-#'   cartogram, in cells (at least 16). Larger grids are more accurate for
-#'   small groups but slower.
+#' @param resolution The width of the grid used to find the cartogram, in
+#'   cells (at least 16). Larger grids are more accurate for small groups but
+#'   slower.
 #' @param proximity How much to keep each group's hexagons near its regions,
 #'   from 0 upwards. Unless `cartogram = 1`, groups don't cover the area their
 #'   regions need, so hexagons pass from group to group. Each hexagon is given
@@ -313,6 +316,10 @@ NULL
 #' Gastner, M. T., & Newman, M. E. J. (2004). Diffusion-based method for
 #' producing density-equalizing maps. *Proceedings of the National Academy of
 #' Sciences*, 101(20), 7499--7504.
+#'
+#' Gastner, M. T., Seguy, V., & More, P. (2018). Fast flow-based algorithm for
+#' creating density-equalizing map projections. *Proceedings of the National
+#' Academy of Sciences*, 115(10), E2156--E2164. \doi{10.1073/pnas.1712674115}
 #'
 #' @examples
 #' library(sf)
@@ -518,8 +525,8 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 
 #' Shape layout
 #'
 #' Lays out the groups first, then the regions within each group, so that each
-#' group keeps its own shape. The groups are warped by a diffusion cartogram
-#' (Gastner & Newman, 2004), blended towards a scaled copy of each group's own
+#' group keeps its own shape. The groups are warped by a flow-based cartogram
+#' (Gastner, Seguy & More, 2018), blended towards a scaled copy of each group's own
 #' shape (by `shape`), so that groups keep their shapes while still touching
 #' their neighbours, at the expense of the outline of the whole map. The
 #' hexagons are split between groups nearest to these shapes and to scaled
@@ -555,9 +562,9 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 
 #'   map into a cartogram, from 0 (the cartogram) to 1 (a scaled copy of each
 #'   group's shape). Larger values keep groups more recognisable, but values
 #'   above about 0.5 can fold the map.
-#' @param resolution The width of the grid used to find the diffusion
-#'   cartogram, in cells (at least 16). Larger grids are more accurate for
-#'   small groups but slower.
+#' @param resolution The width of the grid used to find the cartogram, in
+#'   cells (at least 16). Larger grids are more accurate for small groups but
+#'   slower.
 #' @param copy How far to split the hexagons between groups by a scaled copy
 #'   of each group's own shape rather than by its warped shape, from 0 (the
 #'   warped shape) to 1 (the scaled copy). Each hexagon goes to the group
@@ -617,9 +624,9 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 
 #'
 #' @inherit layouts return
 #' @references
-#' Gastner, M. T., & Newman, M. E. J. (2004). Diffusion-based method for
-#' producing density-equalizing maps. *Proceedings of the National Academy of
-#' Sciences*, 101(20), 7499--7504.
+#' Gastner, M. T., Seguy, V., & More, P. (2018). Fast flow-based algorithm for
+#' creating density-equalizing map projections. *Proceedings of the National
+#' Academy of Sciences*, 115(10), E2156--E2164. \doi{10.1073/pnas.1712674115}
 #'
 #' @examples
 #' library(sf)

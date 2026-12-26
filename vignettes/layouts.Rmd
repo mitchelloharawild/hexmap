@@ -151,7 +151,7 @@ sapply(list(shaped = shaped, diffusion = diffusion,
             compact = compact, slice = slice), order_kept)
 ```
 
-Across the whole map, the shape and diffusion layouts move regions by about the same distance from where they are on the map. The shape layout keeps regions in order within groups, while the diffusion layout keeps more of the outline.
+The shape and diffusion layouts are close on this map, and which one is ahead changes with small differences in where the hexagons fall. Across the whole map, the shape and diffusion layouts move regions by about the same distance from where they are on the map. The shape layout keeps the shape of each group, while the diffusion layout keeps more of the outline.
 
 ## Measuring a map
 

@@ -18,7 +18,7 @@ differently. See \code{vignette("layouts")} for how they compare.
 \itemize{
 \item \code{\link[=layout_shape]{layout_shape()}} (the default) lays out the groups first, then the
 regions within each group, so that each group keeps its own shape.
-\item \code{\link[=layout_diffusion]{layout_diffusion()}} warps the map with a diffusion cartogram, keeping
+\item \code{\link[=layout_diffusion]{layout_diffusion()}} warps the map with a flow-based cartogram, keeping
 more of the outline of the map.
 \item \code{\link[=layout_compact]{layout_compact()}} draws each group as a compact block of hexagons.
 \item \code{\link[=layout_slice]{layout_slice()}} cuts the map into groups with straight borders.
@@ -170,7 +170,7 @@ Islands section.
 \item \code{island_spacing} (every layout) is the least number of empty hexagons
 between the hexagons of different landmasses.
 \item \code{resolution} (\code{\link[=layout_shape]{layout_shape()}}, \code{\link[=layout_diffusion]{layout_diffusion()}}) is the size of
-the grid used to find the diffusion cartogram.
+the grid used to find the cartogram.
 \item \code{anchor} (\code{\link[=layout_compact]{layout_compact()}}, \code{\link[=layout_slice]{layout_slice()}}) moves where groups are
 placed relative to each other. See the Anchors section.
 }

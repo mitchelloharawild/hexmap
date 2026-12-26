@@ -51,9 +51,9 @@ that group \code{d + d^2}, and each hexagon on the edge costs such a group
 outside its shapes. With 0, these groups can take hexagons on the edge
 as any other group.}
 
-\item{resolution}{The width of the grid used to find the diffusion
-cartogram, in cells (at least 16). Larger grids are more accurate for
-small groups but slower.}
+\item{resolution}{The width of the grid used to find the cartogram, in
+cells (at least 16). Larger grids are more accurate for small groups but
+slower.}
 
 \item{iterations}{The number of swaps of hexagons between groups to try,
 per region and for each level of groups, in each of ten runs that repair
@@ -105,8 +105,8 @@ A layout function, for the \code{layout} argument of \code{\link[=hexmap]{hexmap
 }
 \description{
 Lays out the groups first, then the regions within each group, so that each
-group keeps its own shape. The groups are warped by a diffusion cartogram
-(Gastner & Newman, 2004), blended towards a scaled copy of each group's own
+group keeps its own shape. The groups are warped by a flow-based cartogram
+(Gastner, Seguy & More, 2018), blended towards a scaled copy of each group's own
 shape (by \code{shape}), so that groups keep their shapes while still touching
 their neighbours, at the expense of the outline of the whole map. The
 hexagons are split between groups nearest to these shapes and to scaled
@@ -232,7 +232,7 @@ election_hex <- hexmap(election, layout_shape(state))
 }
 }
 \references{
-Gastner, M. T., & Newman, M. E. J. (2004). Diffusion-based method for
-producing density-equalizing maps. \emph{Proceedings of the National Academy of
-Sciences}, 101(20), 7499--7504.
+Gastner, M. T., Seguy, V., & More, P. (2018). Fast flow-based algorithm for
+creating density-equalizing map projections. \emph{Proceedings of the National
+Academy of Sciences}, 115(10), E2156--E2164. \doi{10.1073/pnas.1712674115}
 }

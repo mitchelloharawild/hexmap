@@ -110,6 +110,30 @@ test_that("the diffusion layout keeps the borders between states", {
   expect_gte(length(intersect(touching(hex), borders)), length(borders) - 1)
 })
 
+test_that("groups far denser than the rest of the map can be warped", {
+  # The smallest third of the divisions cover under a thousandth of the map
+  valid <- sf::st_make_valid(ced)
+  area <- as.numeric(sf::st_area(valid))
+  valid$size <- cut(area, stats::quantile(area, 0:3 / 3), include.lowest = TRUE,
+                    labels = c("urban", "regional", "rural"))
+  hex <- hexmap(valid, layout_shape(size, iterations = 0))
+  expect_length(unique(sf::st_geometry(hex)), nrow(ced))
+
+  # The warp grows a square in a grid cell towards half of the area of the map
+  square <- function(x, y, width) {
+    sf::st_polygon(list(cbind(x + c(0, 1, 1, 0, 0) * width, y + c(0, 0, 1, 1, 0) * width)))
+  }
+  small <- square(50, 50, 2)
+  shape <- sf::st_sfc(small, sf::st_difference(square(0, 0, 100), small))
+  for (pass in 1:4) {
+    f <- flow_map(shape, c(5000, 5000), resolution = 128)
+    shape <- map_coordinates(shape, f)
+    expect_true(all(is.finite(sf::st_coordinates(shape))))
+  }
+  area <- as.numeric(sf::st_area(shape))
+  expect_gt(area[1] / sum(area), 0.25)
+})
+
 test_that("border repair fixes the borders of compact blocks", {
   set.seed(1)
   wrong <- function(hex) {

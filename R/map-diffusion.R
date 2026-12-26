@@ -1,4 +1,4 @@
-# Tiles a map warped by a diffusion cartogram, so that each group keeps its
+# Tiles a map warped by a flow-based cartogram, so that each group keeps its
 # shape and the borders between groups. The (simplified) shape of each group
 # is warped so that its area is area^(1 - cartogram) * size^cartogram, where size is
 # the area in proportion to its number of regions, so that cartogram moves from
@@ -11,8 +11,7 @@
 #' @importFrom sf st_area st_coordinates st_make_valid st_point_on_surface
 #' @importFrom sf st_union
 diffusion_tiles <- function(geometry, group, land, cellsize, cartogram = 0.75,
-                            resolution = 256, proximity = 0.1, spacing = 1,
-                            passes = 3) {
+                            resolution = 256, proximity = 0.1, spacing = 1) {
   id <- as.integer(factor(group, exclude = NULL))
   shape <- do.call(c, lapply(split(geometry, id), st_union))
   shape <- simplify_polygons(shape, cellsize / 10)
@@ -21,16 +20,13 @@ diffusion_tiles <- function(geometry, group, land, cellsize, cartogram = 0.75,
   target <- area^(1 - cartogram) * size^cartogram
   target <- target / sum(target)
 
-  # Repeat the warp until each group's area is within half a hexagon of its
-  # target
   maps <- list()
   warped <- shape
-  for (pass in seq_len(if (cartogram > 0) passes else 0)) {
-    area <- as.numeric(st_area(warped))
-    if (max(abs(area / sum(area) - target)) * length(id) < 0.5) break
-    f <- diffusion_map(warped, target * sum(area), resolution)
-    warped <- st_make_valid(map_coordinates(warped, f))
-    maps <- c(maps, f)
+  if (cartogram > 0) {
+    equalised <- warp_to_target(shape, target, length(id), resolution,
+                                tolerance = 0.5)
+    maps <- equalised$maps
+    warped <- equalised$warped
   }
   warp <- function(x) {
     for (f in maps) x <- map_coordinates(x, f)
@@ -53,16 +49,49 @@ diffusion_tiles <- function(geometry, group, land, cellsize, cartogram = 0.75,
        point = st_coordinates(point)[, 1:2, drop = FALSE], warp = warp)
 }
 
-# Finds the diffusion cartogram (Gastner & Newman, 2004) that resizes each
-# shape to its target area. The density of each shape (target over area) is
-# rasterised onto a square grid, with the mean density elsewhere, and spreads
-# out by diffusion (solved exactly with the Fourier transform). Points of a
-# regular grid of tracers are moved with the flow of density until it is
-# uniform, and other points are moved by interpolating between the tracers.
+# Repeats the warp of flow_map() until the area of every shape is within
+# tolerance hexagons of its target (a share of the total area, which n_region
+# hexagons cover), for at most passes. Flowing around steps in density turns
+# small areas next to them, so the first passes, which move the map most, blur
+# the density more. The later passes resolve small shapes.
+#
+# Returns the functions of each pass that move coordinates (maps), and the
+# warped shapes (warped).
+#' @importFrom sf st_area st_make_valid
+warp_to_target <- function(shape, target, n_region, resolution, tolerance,
+                           passes = 8) {
+  maps <- list()
+  warped <- shape
+  repeat {
+    area <- as.numeric(st_area(warped))
+    share <- area / sum(area)
+    error <- abs(share - target) * n_region
+    if (max(error) < tolerance || length(maps) == passes) break
+    f <- flow_map(warped, target * sum(area), resolution,
+                  blur = max(4 / 2^length(maps), 0.5))
+    warped <- st_make_valid(map_coordinates(warped, f))
+    maps <- c(maps, f)
+  }
+  list(maps = maps, warped = warped)
+}
+
+# Finds the flow-based cartogram (Gastner, Seguy & More, 2018) that resizes
+# each shape to its target area. The density of each shape (target over area)
+# is rasterised onto a square grid, with the mean density elsewhere, and
+# blurred (by blur, in grid cells) so that the grid can resolve its steps.
+# Density then flows from its starting value to the mean, changing linearly
+# over time (from 0 to 1), so the flux is the same at every time and is found
+# by solving a single Poisson equation (with the Fourier transform). Points of
+# a regular grid of tracers are moved with the flow (flux over density), and
+# other points are moved by interpolating between the tracers.
+#
+# As the density at any time is a mix of the starting density (kept above 0)
+# and the mean, dividing by it is safe however much denser one shape is than
+# another.
 #
 # Returns a function that moves a matrix of coordinates.
 #' @importFrom sf st_as_sf st_bbox st_crs st_intersects
-diffusion_map <- function(shape, target, resolution = 256, padding = 0.75) {
+flow_map <- function(shape, target, resolution = 256, padding = 0.75, blur = 1) {
   n <- resolution
   area <- as.numeric(st_area(shape))
   bbox <- st_bbox(shape)
@@ -79,65 +108,76 @@ diffusion_map <- function(shape, target, resolution = 256, padding = 0.75) {
   density <- ifelse(is.na(owner), sum(target) / sum(area), (target / area)[owner])
   density <- matrix(density / mean(density), n, n)
 
-  # Velocity of the density flow at time t, on the grid
-  k <- 2 * pi * c(0:(n / 2), -((n / 2 - 1):1))[seq_len(n)] / n
+  # The blurred density (in units of its mean), and the flux that evens it
+  # out: the gradient of a potential whose Laplacian is the density less its
+  # mean. The highest frequency has no gradient on the grid.
+  k <- 2 * pi * c(0:(n / 2), -((n / 2 - 1):1)) / n
+  k2 <- outer(k^2, k^2, "+")
+  spectrum <- stats::fft(density) * exp(-k2 * blur^2 / 2) / n^2
+  density <- Re(stats::fft(spectrum, inverse = TRUE))
+  # A narrow blur leaves some ringing, below 0 next to very dense shapes
+  density <- pmax(density, 1e-3)
+  k[n / 2 + 1] <- 0
   kx <- matrix(k, n, n)
   ky <- t(kx)
-  k2 <- kx^2 + ky^2
-  spectrum <- stats::fft(density)
-  # The density and its gradient (packed as x + iy, as both are real)
-  velocity <- function(t) {
-    s <- spectrum * exp(-k2 * t)
-    rho <- Re(stats::fft(s, inverse = TRUE))
-    gradient <- stats::fft((1i * kx - ky) * s, inverse = TRUE) / rho
-    list(x = -Re(gradient), y = -Im(gradient))
-  }
-  # Bilinear interpolation of a square grid at (0 based) grid coordinates
-  interpolate <- function(m, x, y) {
-    n <- nrow(m)
-    x <- pmin(pmax(x, 0), n - 1.001)
-    y <- pmin(pmax(y, 0), n - 1.001)
-    i <- floor(x)
-    j <- floor(y)
-    fx <- x - i
-    fy <- y - j
-    k <- i + j * n + 1
-    (m[k] * (1 - fx) + m[k + 1] * fx) * (1 - fy) +
-      (m[k + n] * (1 - fx) + m[k + n + 1] * fx) * fy
+  k2[1] <- Inf
+  # Both directions of the flux are real, so they are packed as x + iy
+  flux <- stats::fft((ky - 1i * kx) * spectrum / k2, inverse = TRUE)
+  field <- list(x = Re(flux), y = Im(flux), density = density)
+  velocity <- function(x, y, t) {
+    at <- interpolate_grid(field, x, y)
+    density <- (1 - t) * at$density + t
+    list(x = at$x / density, y = at$y / density)
   }
 
-  # Move a tracer at every other grid point with midpoint steps, never more
-  # than a fifth of a cell
+  # Move a tracer at every other grid point with midpoint steps. Steps are
+  # shortened until the velocity at the midpoint moves no tracer more than a
+  # tenth of a cell from where the velocity at the start would.
   m <- n / 2
   gx <- matrix(2 * (seq_len(m) - 1), m, m)
   gy <- t(gx)
   x <- as.vector(gx)
   y <- as.vector(gy)
   t <- 0
-  dt <- 0.5
-  repeat {
-    v <- velocity(t)
-    vx <- interpolate(v$x, x, y)
-    vy <- interpolate(v$y, x, y)
-    speed <- max(sqrt(vx^2 + vy^2))
-    if (speed < 1e-4 || t > 1e5) break
-    step <- min(dt, 0.5 / speed)
-    v <- velocity(t + step / 2)
-    mx <- x + vx * step / 2
-    my <- y + vy * step / 2
-    x <- x + interpolate(v$x, mx, my) * step
-    y <- y + interpolate(v$y, mx, my) * step
-    t <- t + step
-    dt <- dt * 1.1
+  dt <- 0.01
+  while (t < 1) {
+    dt <- min(dt, 1 - t)
+    start <- velocity(x, y, t)
+    middle <- velocity(x + start$x * dt / 2, y + start$y * dt / 2, t + dt / 2)
+    error <- max(abs(start$x - middle$x), abs(start$y - middle$y)) * dt
+    if (error > 0.1 && dt > 1e-5) {
+      dt <- dt / 2
+      next
+    }
+    x <- x + middle$x * dt
+    y <- y + middle$y * dt
+    t <- t + dt
+    if (error < 0.04) dt <- dt * 1.5
   }
-  dx <- matrix(x, m, m) - gx
-  dy <- matrix(y, m, m) - gy
+  moved <- list(x = matrix(x, m, m) - gx, y = matrix(y, m, m) - gy)
 
   function(xy) {
-    x <- ((xy[, 1] - x0) / h - 0.5) / 2
-    y <- ((xy[, 2] - y0) / h - 0.5) / 2
-    cbind(xy[, 1] + interpolate(dx, x, y) * h, xy[, 2] + interpolate(dy, x, y) * h)
+    shift <- interpolate_grid(moved, ((xy[, 1] - x0) / h - 0.5) / 2,
+                              ((xy[, 2] - y0) / h - 0.5) / 2)
+    cbind(xy[, 1] + shift$x * h, xy[, 2] + shift$y * h)
   }
+}
+
+# Bilinear interpolation of each of a list of square grids (of the same size)
+# at (0 based) grid coordinates
+interpolate_grid <- function(grids, x, y) {
+  n <- nrow(grids[[1]])
+  x <- pmin(pmax(x, 0), n - 1.001)
+  y <- pmin(pmax(y, 0), n - 1.001)
+  i <- floor(x)
+  j <- floor(y)
+  fx <- x - i
+  fy <- y - j
+  k <- i + j * n + 1
+  lapply(grids, function(m) {
+    (m[k] * (1 - fx) + m[k + 1] * fx) * (1 - fy) +
+      (m[k + n] * (1 - fx) + m[k + n + 1] * fx) * fy
+  })
 }
 
 # Moves every vertex of a geometry with a function of a coordinate matrix

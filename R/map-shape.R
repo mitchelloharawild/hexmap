@@ -1,5 +1,5 @@
 # Lays out the groups first, then the regions within each group. The groups
-# are warped by a diffusion cartogram (to areas in proportion to their numbers
+# are warped by a flow-based cartogram (to areas in proportion to their numbers
 # of regions), and the warp is blended by shape towards a scaled copy of each
 # group's own shape, so groups keep their shapes better than the warp alone
 # allows. A hexagon lattice is grown over the warped landmasses (nearest to
@@ -147,7 +147,7 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
   list(tile = tile[index], cellsize = cellsize, point = allocated, warp = warp)
 }
 
-# Finds a diffusion cartogram that resizes each shape in proportion to n, and
+# Finds a flow-based cartogram that resizes each shape in proportion to n, and
 # blends it by blend towards scaling each shape about its centroid (keeping
 # its warped area and centroid). The blend is weighted by each shape's
 # indicator blurred by a Gaussian of width sigma, so the warp stays smooth and
@@ -155,24 +155,18 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
 #
 # Returns a function that warps geometries.
 #' @importFrom sf st_area st_as_sf st_bbox st_centroid st_coordinates st_crs
-#' @importFrom sf st_intersects st_make_valid
-warp_groups <- function(shape, n, resolution, blend, sigma, passes = 6, grid = 200) {
+#' @importFrom sf st_intersects
+warp_groups <- function(shape, n, resolution, blend, sigma, grid = 200) {
   area <- as.numeric(st_area(shape))
   target <- n / sum(n)
-  maps <- list()
-  warped <- shape
-  for (pass in seq_len(passes)) {
-    now <- as.numeric(st_area(warped))
-    if (max(abs(now / sum(now) - target)) * sum(n) < 0.25) break
-    f <- diffusion_map(warped, target * sum(now), resolution)
-    warped <- st_make_valid(map_coordinates(warped, f))
-    maps <- c(maps, f)
-  }
-  diffuse <- function(xy) {
+  equalised <- warp_to_target(shape, target, sum(n), resolution, tolerance = 0.25)
+  maps <- equalised$maps
+  warped <- equalised$warped
+  equalise <- function(xy) {
     for (f in maps) xy <- f(xy)
     xy
   }
-  if (blend == 0) return(function(x) map_coordinates(x, diffuse))
+  if (blend == 0) return(function(x) map_coordinates(x, equalise))
 
   from <- st_coordinates(st_centroid(shape))[, 1:2, drop = FALSE]
   to <- st_coordinates(st_centroid(warped))[, 1:2, drop = FALSE]
@@ -208,7 +202,7 @@ warp_groups <- function(shape, n, resolution, blend, sigma, passes = 6, grid = 2
       (m[k + grid] * (1 - fx) + m[k + grid + 1] * fx) * fy
   }
   blended <- function(xy) {
-    moved <- diffuse(xy)
+    moved <- equalise(xy)
     gx <- (xy[, 1] - x0) / step - 0.5
     gy <- (xy[, 2] - y0) / step - 0.5
     w <- matrix(vapply(weight, interpolate, numeric(nrow(xy)), x = gx, y = gy), nrow(xy))
