@@ -79,7 +79,9 @@ repair_weight <- function(contact = 20, compactness = 1, position = 0.3) {
 # hexagons of each piece is kept, and swaps that split a piece into more parts
 # are refused. Only pieces that are swappable (a matrix) swap hexagons. The
 # swaps are made by src/anneal.cpp, with R's random numbers (set.seed() makes
-# them repeat).
+# them repeat). It makes ten runs of the given number of iterations, from
+# temperatures scaled to the changes in cost of the swaps, as repair is quick
+# but a single run can miss contacts.
 #
 # The cost minimised is the contacts that are wrong, weighted by contact, plus
 # the cost of the arrangement. Pieces that touch but shouldn't count once, and
@@ -100,11 +102,9 @@ anneal_borders <- function(label, adjacent, xy, neighbour, iterations,
   if (iterations < 1) return(label)
   if (is.null(swappable)) swappable <- matrix(TRUE, n_piece, n_piece)
   if (is.null(cost)) cost <- matrix(0, 0, n_piece)
-  # The temperature falls linearly from 5 (in units of the cost) to near 0
   anneal_swaps(label, adjacent, xy, neighbour, swappable, cost,
-               iterations = iterations, temperature = 5,
-               contact = weight[["contact"]], compactness = weight[["compactness"]],
-               position = weight[["position"]])
+               iterations = iterations, contact = weight[["contact"]],
+               compactness = weight[["compactness"]], position = weight[["position"]])
 }
 
 # Returns a function giving the cost of placing regions i on hexagons j (the

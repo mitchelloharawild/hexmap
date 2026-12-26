@@ -95,11 +95,13 @@
 #' Regions of groups whose hexagons changed are then placed again on their
 #' group's hexagons.
 #'
-#' `iterations` is the number of swaps tried per region at each level: more
-#' are slower, but more likely to make every group touch as on the map, and
-#' `iterations = 0` skips the repair (keeping the straight borders of
-#' [layout_slice()], for example). Repair can't move whole groups, so groups
-#' that are placed far apart stay apart.
+#' The swaps are made in ten separate runs from the layout's hexagons, which
+#' differ in how readily they accept swaps that raise the cost below, and the
+#' best result is used. `iterations` is the number of swaps tried per region at
+#' each level, in each run: more are slower, but more likely to make every
+#' group touch as on the map, and `iterations = 0` skips the repair (keeping
+#' the straight borders of [layout_slice()], for example). Repair can't move
+#' whole groups, so groups that are placed far apart stay apart.
 #'
 #' The swaps minimise a cost with three weights, from 0 upwards:
 #'
@@ -136,8 +138,8 @@
 #'
 #' * `group` (every layout) is the groups of regions to keep together.
 #' * `iterations` (every layout) is the number of hexagon swaps tried per
-#'   region, at each level of groups, when repairing the borders between
-#'   groups. See the Border repair section.
+#'   region, at each level of groups, in each of ten runs that repair the
+#'   borders between groups. See the Border repair section.
 #' * `contact`, `compactness` and `position` (every layout) are the weights
 #'   of the cost that border repair minimises: how much to keep the contacts
 #'   between groups as on the map, keep groups compact, and keep groups
@@ -575,10 +577,10 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 
 #'   outside its shapes. With 0, these groups can take hexagons on the edge
 #'   as any other group.
 #' @param iterations The number of swaps of hexagons between groups to try,
-#'   per region and for each level of groups, when repairing the borders
-#'   between groups (from 0 upwards). More iterations are slower, but more
-#'   likely to make every group touch as on the map. With 0, the borders aren't
-#'   repaired. See the Border repair section.
+#'   per region and for each level of groups, in each of ten runs that repair
+#'   the borders between groups (from 0 upwards). More iterations are slower,
+#'   but more likely to make every group touch as on the map. With 0, the
+#'   borders aren't repaired. See the Border repair section.
 #' @param contact How much to keep the contacts between groups as on the map
 #'   when repairing borders, from 0 upwards: the weight on each pair of groups
 #'   that touch but don't share a border on the map (plus a half for each

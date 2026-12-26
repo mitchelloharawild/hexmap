@@ -109,11 +109,13 @@ are repaired at each level of nested groups in turn, outermost first.
 Regions of groups whose hexagons changed are then placed again on their
 group's hexagons.
 
-\code{iterations} is the number of swaps tried per region at each level: more
-are slower, but more likely to make every group touch as on the map, and
-\code{iterations = 0} skips the repair (keeping the straight borders of
-\code{\link[=layout_slice]{layout_slice()}}, for example). Repair can't move whole groups, so groups
-that are placed far apart stay apart.
+The swaps are made in ten separate runs from the layout's hexagons, which
+differ in how readily they accept swaps that raise the cost below, and the
+best result is used. \code{iterations} is the number of swaps tried per region at
+each level, in each run: more are slower, but more likely to make every
+group touch as on the map, and \code{iterations = 0} skips the repair (keeping
+the straight borders of \code{\link[=layout_slice]{layout_slice()}}, for example). Repair can't move
+whole groups, so groups that are placed far apart stay apart.
 
 The swaps minimise a cost with three weights, from 0 upwards:
 \itemize{
@@ -153,8 +155,8 @@ takes it:
 \itemize{
 \item \code{group} (every layout) is the groups of regions to keep together.
 \item \code{iterations} (every layout) is the number of hexagon swaps tried per
-region, at each level of groups, when repairing the borders between
-groups. See the Border repair section.
+region, at each level of groups, in each of ten runs that repair the
+borders between groups. See the Border repair section.
 \item \code{contact}, \code{compactness} and \code{position} (every layout) are the weights
 of the cost that border repair minimises: how much to keep the contacts
 between groups as on the map, keep groups compact, and keep groups

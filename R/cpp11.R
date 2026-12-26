@@ -4,8 +4,8 @@ nearby_points <- function(xy, distance) {
   .Call(`_hexmap_nearby_points`, xy, distance)
 }
 
-anneal_swaps <- function(label, adjacent, xy, neighbour, swappable, cost, iterations, temperature, contact, compactness, position) {
-  .Call(`_hexmap_anneal_swaps`, label, adjacent, xy, neighbour, swappable, cost, iterations, temperature, contact, compactness, position)
+anneal_swaps <- function(label, adjacent, xy, neighbour, swappable, cost, iterations, contact, compactness, position) {
+  .Call(`_hexmap_anneal_swaps`, label, adjacent, xy, neighbour, swappable, cost, iterations, contact, compactness, position)
 }
 
 solve_transport <- function(cost, capacity) {

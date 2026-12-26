@@ -46,10 +46,10 @@ east side of that neighbour. Inner groups can be anchored in the same
 way, to move them within their outer group.}
 
 \item{iterations}{The number of swaps of hexagons between groups to try,
-per region and for each level of groups, when repairing the borders
-between groups (from 0 upwards). More iterations are slower, but more
-likely to make every group touch as on the map. With 0, the borders aren't
-repaired. See the Border repair section.}
+per region and for each level of groups, in each of ten runs that repair
+the borders between groups (from 0 upwards). More iterations are slower,
+but more likely to make every group touch as on the map. With 0, the
+borders aren't repaired. See the Border repair section.}
 
 \item{contact}{How much to keep the contacts between groups as on the map
 when repairing borders, from 0 upwards: the weight on each pair of groups
@@ -206,11 +206,13 @@ are repaired at each level of nested groups in turn, outermost first.
 Regions of groups whose hexagons changed are then placed again on their
 group's hexagons.
 
-\code{iterations} is the number of swaps tried per region at each level: more
-are slower, but more likely to make every group touch as on the map, and
-\code{iterations = 0} skips the repair (keeping the straight borders of
-\code{\link[=layout_slice]{layout_slice()}}, for example). Repair can't move whole groups, so groups
-that are placed far apart stay apart.
+The swaps are made in ten separate runs from the layout's hexagons, which
+differ in how readily they accept swaps that raise the cost below, and the
+best result is used. \code{iterations} is the number of swaps tried per region at
+each level, in each run: more are slower, but more likely to make every
+group touch as on the map, and \code{iterations = 0} skips the repair (keeping
+the straight borders of \code{\link[=layout_slice]{layout_slice()}}, for example). Repair can't move
+whole groups, so groups that are placed far apart stay apart.
 
 The swaps minimise a cost with three weights, from 0 upwards:
 \itemize{

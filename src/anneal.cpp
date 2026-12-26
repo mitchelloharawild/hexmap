@@ -369,13 +369,35 @@ private:
   }
 };
 
+// The typical (median absolute) change in cost of random swaps from an
+// arrangement, over the given number of tries, or 0 if none of them can be made
+double typical_change(Arrangement pieces, std::int64_t tries) {
+  const double cost = pieces.cost();
+  std::vector<double> change;
+  for (std::int64_t k = 0; k < tries; ++k) {
+    if (!pieces.swap_random()) continue;
+    change.push_back(std::fabs(pieces.cost() - cost));
+    pieces.undo();
+  }
+  if (change.empty()) return 0;
+  const auto middle = change.begin() + change.size() / 2;
+  std::nth_element(change.begin(), middle, change.end());
+  return *middle;
+}
+
 }  // namespace
 
 // Rearranges the pieces of hexagons by simulated annealing: random swaps are
 // kept if they lower the cost, or else with a probability that falls with the
-// temperature, which goes linearly from about `temperature` (in units of the
-// cost) to near 0. See anneal_borders() in R/map-repair.R for the arguments;
-// cost has no rows if the layout doesn't give one.
+// temperature, which goes linearly to 0. See anneal_borders() in
+// R/map-repair.R for the arguments; cost has no rows if the layout doesn't
+// give one.
+//
+// A higher temperature can undo larger mistakes of the layout, and a lower one
+// tidies the borders better. Which is best differs between maps, and the units
+// of the cost differ between layouts. So the arrangement is annealed several
+// times from the start, from a tenth of the typical change in cost of a swap up
+// to all of it.
 //
 // Returns the piece of each hexagon in the arrangement with the lowest cost.
 [[cpp11::register]]
@@ -384,34 +406,39 @@ cpp11::writable::integers anneal_swaps(cpp11::integers label, cpp11::list adjace
                                        cpp11::logicals_matrix<> neighbour,
                                        cpp11::logicals_matrix<> swappable,
                                        cpp11::doubles_matrix<> cost,
-                                       double iterations, double temperature,
-                                       double contact, double compactness,
-                                       double position) {
-  Arrangement pieces(label, adjacent, xy, neighbour, swappable, cost, contact,
-                     compactness, position);
-  std::vector<int> best = pieces.label;
+                                       double iterations, double contact,
+                                       double compactness, double position) {
+  const Arrangement start(label, adjacent, xy, neighbour, swappable, cost, contact,
+                          compactness, position);
+  std::vector<int> best = start.label;
 
-  if (iterations >= 1 && pieces.can_swap()) {
+  if (iterations >= 1 && start.can_swap()) {
     RandomState random;
     // Costs are updated by each swap, so are equal up to rounding error
     const double rounding = 1e-9;
-    double current = pieces.cost();
-    double lowest = current;
+    const int n_run = 10;
     const std::int64_t n_iter = static_cast<std::int64_t>(iterations);
-    for (std::int64_t iter = 1; iter <= n_iter; ++iter) {
-      if (iter % 1000 == 0) cpp11::check_user_interrupt();
-      if (!pieces.swap_random()) continue;
-      const double heat = temperature * (1 - iter / static_cast<double>(n_iter)) + 0.01;
-      const double proposed = pieces.cost();
-      if (proposed <= current + rounding ||
-          unif_rand() < std::exp((current - proposed) / heat)) {
-        current = proposed;
-        if (current < lowest - rounding) {
-          best = pieces.label;
-          lowest = current;
+    const double typical = typical_change(start, 10 * static_cast<std::int64_t>(start.size()));
+    double lowest = start.cost();
+    for (int run = 1; run <= n_run; ++run) {
+      Arrangement pieces = start;
+      double current = pieces.cost();
+      for (std::int64_t iter = 1; iter <= n_iter; ++iter) {
+        if (iter % 1000 == 0) cpp11::check_user_interrupt();
+        if (!pieces.swap_random()) continue;
+        const double temperature =
+          typical * run / n_run * (1 - iter / static_cast<double>(n_iter));
+        const double proposed = pieces.cost();
+        if (proposed <= current + rounding ||
+            unif_rand() < std::exp((current - proposed) / temperature)) {
+          current = proposed;
+          if (current < lowest - rounding) {
+            best = pieces.label;
+            lowest = current;
+          }
+        } else {
+          pieces.undo();
         }
-      } else {
-        pieces.undo();
       }
     }
   }
