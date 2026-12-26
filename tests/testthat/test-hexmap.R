@@ -134,6 +134,29 @@ test_that("groups far denser than the rest of the map can be warped", {
   expect_gt(area[1] / sum(area), 0.25)
 })
 
+test_that("groups smaller than a grid cell are warped to their target area", {
+  square <- function(x, y, width) {
+    sf::st_polygon(list(cbind(x + c(0, 1, 1, 0, 0) * width, y + c(0, 0, 1, 1, 0) * width)))
+  }
+  # The square is on the corner of 4 cells, which are 5 wide
+  small <- square(49.5, 49.5, 1)
+  shape <- sf::st_sfc(small, sf::st_difference(square(0, 0, 100), small))
+  centre <- expand.grid(x = c(42.5, 47.5, 52.5, 57.5), y = c(42.5, 47.5, 52.5, 57.5))
+  centre <- sf::st_as_sf(centre, coords = c("x", "y"))
+  density <- rasterise_density(shape, c(101, 1), 1, centre, 5)
+  # The square covers a hundredth of each of the 4 cells around it
+  expect_equal(density, ifelse(seq_len(16) %in% c(6, 7, 10, 11), 2, 1))
+  # Cells that are partly outside every shape
+  expect_equal(rasterise_density(sf::st_sfc(small), 101, 3, centre[6, ], 5), 3 + 0.98)
+
+  # Cells are 2.5 wide (as the grid is 2.5 times as wide as the map), again
+  # with a corner in the square. Its target is 400 times its area.
+  area <- function(shape) as.numeric(sf::st_area(shape)) / 1e4
+  warped <- warp_to_target(shape, c(0.04, 0.96), 25,
+                           resolution = 100, tolerance = 0.25)$warped
+  expect_gt(area(warped)[1], 0.02)
+})
+
 test_that("border repair fixes the borders of compact blocks", {
   set.seed(1)
   wrong <- function(hex) {

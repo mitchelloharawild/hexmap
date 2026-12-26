@@ -90,7 +90,7 @@ warp_to_target <- function(shape, target, n_region, resolution, tolerance,
 # another.
 #
 # Returns a function that moves a matrix of coordinates.
-#' @importFrom sf st_as_sf st_bbox st_crs st_intersects
+#' @importFrom sf st_as_sf st_bbox st_crs
 flow_map <- function(shape, target, resolution = 256, padding = 0.75, blur = 1) {
   n <- resolution
   area <- as.numeric(st_area(shape))
@@ -100,12 +100,11 @@ flow_map <- function(shape, target, resolution = 256, padding = 0.75, blur = 1) 
   y0 <- (bbox[2] + bbox[4]) / 2 - width / 2
   h <- width / n
 
-  # The density of each grid cell, from the shape containing its centre
+  # The density of each grid cell, in units of the mean
   centre <- expand.grid(x = x0 + (seq_len(n) - 0.5) * h,
                         y = y0 + (seq_len(n) - 0.5) * h)
   centre <- st_as_sf(centre, coords = c("x", "y"), crs = st_crs(shape))
-  owner <- vapply(st_intersects(centre, shape), function(i) c(i, NA)[1], integer(1))
-  density <- ifelse(is.na(owner), sum(target) / sum(area), (target / area)[owner])
+  density <- rasterise_density(shape, target / area, sum(target) / sum(area), centre, h)
   density <- matrix(density / mean(density), n, n)
 
   # The blurred density (in units of its mean), and the flux that evens it
@@ -161,6 +160,35 @@ flow_map <- function(shape, target, resolution = 256, padding = 0.75, blur = 1) 
                               ((xy[, 2] - y0) / h - 0.5) / 2)
     cbind(xy[, 1] + shift$x * h, xy[, 2] + shift$y * h)
   }
+}
+
+# The density of each grid cell (with centres centre and width h): that of the
+# shape containing its centre, or else elsewhere. Shapes that are small
+# relative to the cells can miss every centre, so the cells near them are a
+# mix of the shapes by the area of the cell that each covers.
+#' @importFrom sf st_area st_bbox st_buffer st_coordinates st_intersection
+#' @importFrom sf st_intersects
+rasterise_density <- function(shape, density, elsewhere, centre, h, small = 16) {
+  owner <- vapply(st_intersects(centre, shape), function(i) c(i, NA)[1], integer(1))
+  cell <- ifelse(is.na(owner), elsewhere, density[owner])
+
+  xy <- st_coordinates(centre)
+  near <- lapply(which(as.numeric(st_area(shape)) < small * h^2), function(s) {
+    bbox <- st_bbox(shape[s])
+    which(xy[, 1] > bbox[1] - h / 2 & xy[, 1] < bbox[3] + h / 2 &
+            xy[, 2] > bbox[2] - h / 2 & xy[, 2] < bbox[4] + h / 2)
+  })
+  near <- unique(unlist(near))
+  if (!length(near)) return(cell)
+  square <- st_buffer(st_geometry(centre)[near], h / 2, endCapStyle = "SQUARE")
+  overlap <- st_intersection(square, shape)
+  part <- attr(overlap, "idx")
+  covered <- matrix(0, length(near), length(shape))
+  covered[part] <- as.numeric(st_area(overlap)) / h^2
+  # Shapes that were simplified separately can overlap slightly
+  covered <- covered / pmax(rowSums(covered), 1)
+  cell[near] <- drop(covered %*% density) + (1 - rowSums(covered)) * elsewhere
+  cell
 }
 
 # Bilinear interpolation of each of a list of square grids (of the same size)
