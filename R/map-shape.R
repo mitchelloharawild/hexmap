@@ -57,7 +57,13 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
   scaled <- place(at)
 
   # Grow each landmass's hexagons on a lattice, nearest to its pieces
-  bbox <- st_bbox(c(warped, scaled))
+  # (the copies of a group scattered over the map can reach far beyond it, so
+  # the lattice only covers them up to half the width of the warped map away)
+  bbox <- st_bbox(warped)
+  reach <- max(bbox[3] - bbox[1], bbox[4] - bbox[2]) / 2
+  furthest <- st_bbox(scaled)
+  bbox[1:2] <- pmin(bbox[1:2], pmax(furthest[1:2], bbox[1:2] - reach))
+  bbox[3:4] <- pmax(bbox[3:4], pmin(furthest[3:4], bbox[3:4] + reach))
   bbox[] <- bbox + c(-1, -1, 1, 1) * (3 + spacing) * cellsize
   lattice <- st_make_grid(st_as_sfc(bbox), cellsize = cellsize, square = FALSE)
   centre <- st_centroid(lattice)
