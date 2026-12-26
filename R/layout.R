@@ -300,7 +300,8 @@ NULL
 #'   area in proportion to its number of regions.
 #' @param resolution The width of the grid used to find the cartogram, in
 #'   cells (at least 16). Larger grids are more accurate for small groups but
-#'   slower.
+#'   slower. There is a warning if a group stays under half or over twice
+#'   its target area.
 #' @param proximity How much to keep each group's hexagons near its regions,
 #'   from 0 upwards. Unless `cartogram = 1`, groups don't cover the area their
 #'   regions need, so hexagons pass from group to group. Each hexagon is given
@@ -564,7 +565,8 @@ layout_slice <- function(group = NULL, tree = NULL, anchor = NULL, iterations = 
 #'   above about 0.5 can fold the map.
 #' @param resolution The width of the grid used to find the cartogram, in
 #'   cells (at least 16). Larger grids are more accurate for small groups but
-#'   slower.
+#'   slower. There is a warning if a group stays under half or over twice
+#'   its target area.
 #' @param copy How far to split the hexagons between groups by a scaled copy
 #'   of each group's own shape rather than by its warped shape, from 0 (the
 #'   warped shape) to 1 (the scaled copy). Each hexagon goes to the group

@@ -28,7 +28,8 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
   id <- as.integer(factor(group, exclude = NULL))
   group_shape <- do.call(c, lapply(split(geometry, id), st_union))
   group_shape <- simplify_polygons(group_shape, cellsize / 10)
-  warp <- warp_groups(group_shape, tabulate(id), resolution, shape, 1.5 * cellsize)
+  warp <- warp_groups(group_shape, tabulate(id), group_labels(group), resolution, shape,
+                      1.5 * cellsize)
 
   # The pieces of each group on each landmass, warped and as scaled copies
   piece <- as.integer(interaction(id, land$landmass, drop = TRUE))
@@ -156,10 +157,10 @@ shape_tiles <- function(geometry, group, land, cellsize, shape = 0.4,
 # Returns a function that warps geometries.
 #' @importFrom sf st_area st_as_sf st_bbox st_centroid st_coordinates st_crs
 #' @importFrom sf st_intersects
-warp_groups <- function(shape, n, resolution, blend, sigma, grid = 200) {
+warp_groups <- function(shape, n, label, resolution, blend, sigma, grid = 200) {
   area <- as.numeric(st_area(shape))
   target <- n / sum(n)
-  equalised <- warp_to_target(shape, target, sum(n), resolution, tolerance = 0.25)
+  equalised <- warp_to_target(shape, target, sum(n), label, resolution, tolerance = 0.25)
   maps <- equalised$maps
   warped <- equalised$warped
   equalise <- function(xy) {

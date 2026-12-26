@@ -152,9 +152,27 @@ test_that("groups smaller than a grid cell are warped to their target area", {
   # Cells are 2.5 wide (as the grid is 2.5 times as wide as the map), again
   # with a corner in the square. Its target is 400 times its area.
   area <- function(shape) as.numeric(sf::st_area(shape)) / 1e4
-  warped <- warp_to_target(shape, c(0.04, 0.96), 25,
+  warped <- warp_to_target(shape, c(0.04, 0.96), 25, c("small", "large"),
                            resolution = 100, tolerance = 0.25)$warped
   expect_gt(area(warped)[1], 0.02)
+})
+
+test_that("layouts warn when a group stays far from its target area", {
+  # The ACT is much smaller than the cells of the smallest grid
+  for (layout in list(layout_shape(state, resolution = 16, iterations = 0),
+                      layout_diffusion(state, cartogram = 1, resolution = 16,
+                                       iterations = 0))) {
+    messages <- character()
+    withCallingHandlers(hexmap(ced, layout), warning = function(w) {
+      messages <<- c(messages, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    far <- grep("target area", messages, value = TRUE)
+    expect_length(far, 1)
+    expect_match(far, "The furthest, `ACT`, has [0-9.]+% of its target area")
+  }
+  # The default grid is fine enough
+  expect_no_warning(hexmap(ced, layout_diffusion(state, cartogram = 1, iterations = 0)))
 })
 
 test_that("border repair fixes the borders of compact blocks", {

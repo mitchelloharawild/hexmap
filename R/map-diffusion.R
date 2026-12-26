@@ -23,8 +23,8 @@ diffusion_tiles <- function(geometry, group, land, cellsize, cartogram = 0.75,
   maps <- list()
   warped <- shape
   if (cartogram > 0) {
-    equalised <- warp_to_target(shape, target, length(id), resolution,
-                                tolerance = 0.5)
+    equalised <- warp_to_target(shape, target, length(id), group_labels(group),
+                                resolution, tolerance = 0.5)
     maps <- equalised$maps
     warped <- equalised$warped
   }
@@ -55,11 +55,16 @@ diffusion_tiles <- function(geometry, group, land, cellsize, cartogram = 0.75,
 # small areas next to them, so the first passes, which move the map most, blur
 # the density more. The later passes resolve small shapes.
 #
+# It warns if it stops with a shape far from its target: under half or over
+# twice as large, by at least half a hexagon. Smaller differences don't matter,
+# as the hexagons are split between groups with exactly their number of
+# regions. label is the name of each shape.
+#
 # Returns the functions of each pass that move coordinates (maps), and the
 # warped shapes (warped).
 #' @importFrom sf st_area st_make_valid
-warp_to_target <- function(shape, target, n_region, resolution, tolerance,
-                           passes = 8) {
+warp_to_target <- function(shape, target, n_region, label, resolution,
+                           tolerance, passes = 8) {
   maps <- list()
   warped <- shape
   repeat {
@@ -72,7 +77,21 @@ warp_to_target <- function(shape, target, n_region, resolution, tolerance,
     warped <- st_make_valid(map_coordinates(warped, f))
     maps <- c(maps, f)
   }
+
+  ratio <- share / target
+  far <- which(error >= 0.5 & (ratio < 0.5 | ratio > 2))
+  if (length(far)) {
+    furthest <- far[which.max(abs(log(ratio[far])))]
+    warning("Could not warp every group to its target area. The furthest, `",
+            label[furthest], "`, has ", signif(100 * ratio[furthest], 2),
+            "% of its target area. Try a larger `resolution`.", call. = FALSE)
+  }
   list(maps = maps, warped = warped)
+}
+
+# The name of each group, in the order of as.integer(factor(group))
+group_labels <- function(group) {
+  levels(factor(group, exclude = NULL))
 }
 
 # Finds the flow-based cartogram (Gastner, Seguy & More, 2018) that resizes

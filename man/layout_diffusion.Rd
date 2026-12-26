@@ -33,7 +33,8 @@ area in proportion to its number of regions.}
 
 \item{resolution}{The width of the grid used to find the cartogram, in
 cells (at least 16). Larger grids are more accurate for small groups but
-slower.}
+slower. There is a warning if a group stays under half or over twice
+its target area.}
 
 \item{proximity}{How much to keep each group's hexagons near its regions,
 from 0 upwards. Unless \code{cartogram = 1}, groups don't cover the area their
