@@ -69,13 +69,12 @@
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span></code></pre></div>
 <p>When regions are grouped, such as electoral divisions into states,
 <code><a href="../reference/hexmap.html">hexmap()</a></code> keeps the hexagons of each group together. The
-groups are given to the layout, as in
-<code>layout_hierarchy(state)</code>. Groups rarely need the same space
-in hexagons as they cover on the map: New South Wales has 46 of the 150
-divisions at the 2025 Australian federal election, but only a tenth of
-the land, while Western Australia has a third of the land but only 16
-divisions. The map has to be distorted to fit, and the layout chooses
-how.</p>
+groups are given to the layout, as in <code>layout_shape(state)</code>.
+Groups rarely need the same space in hexagons as they cover on the map:
+New South Wales has 46 of the 150 divisions at the 2025 Australian
+federal election, but only a tenth of the land, while Western Australia
+has a third of the land but only 16 divisions. The map has to be
+distorted to fit, and the layout chooses how.</p>
 <p>Each layout keeps some things and gives up others:</p>
 <ul>
 <li>the <strong>outline</strong> of the whole map, such as the coastline
@@ -90,58 +89,60 @@ a state’s northern divisions are at the top of its hexagons, and its
 city divisions stay together.</li>
 </ul>
 <p>The examples use the 2025 election results included in hexmap, in the
-Australian Albers equal-area projection:</p>
+Australian Albers equal-area projection. Every layout repairs the
+borders between groups at random, so a seed is set to make the same maps
+each time:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">election</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_transform.html" class="external-link">st_transform</a></span><span class="op">(</span><span class="va">aus_election_2025</span>, <span class="fl">3577</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">election</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_transform.html" class="external-link">st_transform</a></span><span class="op">(</span><span class="va">aus_election_2025</span>, <span class="fl">3577</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2025</span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="the-layouts">The layouts<a class="anchor" aria-label="anchor" href="#the-layouts"></a>
 </h2>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">hierarchy</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layouts.html">layout_hierarchy</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">diffusion</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layouts.html">layout_diffusion</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">compact</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layouts.html">layout_compact</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">slice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layouts.html">layout_slice</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">shaped</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layout_shape.html">layout_shape</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">diffusion</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layout_diffusion.html">layout_diffusion</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">compact</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layout_compact.html">layout_compact</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">slice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layout_slice.html">layout_slice</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><img src="layouts_files/figure-html/layout-maps-1.png" class="r-plt" alt="" width="100%"></p>
 <ul>
 <li>
-<strong><code><a href="../reference/layouts.html">layout_hierarchy()</a></code></strong>, the default,
-places the groups first and then the regions within each group. Each
-group keeps its own shape, in the right direction from its neighbours,
-at the expense of the outline of the whole map. It is the slowest
-layout.</li>
+<strong><code><a href="../reference/layout_shape.html">layout_shape()</a></code></strong>, the default, places
+the groups first and then the regions within each group. Each group
+keeps its own shape, in the right direction from its neighbours, at the
+expense of the outline of the whole map. It is the slowest layout.</li>
 <li>
-<strong><code><a href="../reference/layouts.html">layout_diffusion()</a></code></strong> stretches and
+<strong><code><a href="../reference/layout_diffusion.html">layout_diffusion()</a></code></strong> stretches and
 squeezes the whole map, like a rubber sheet, until each group has the
 space it needs. It keeps more of the outline of the map than
-<code><a href="../reference/layouts.html">layout_hierarchy()</a></code>, but bends the shapes of groups more,
-and places regions within groups less accurately. It is usually faster
-than <code><a href="../reference/layouts.html">layout_hierarchy()</a></code>, by up to twice.</li>
+<code><a href="../reference/layout_shape.html">layout_shape()</a></code>, but bends the shapes of groups more, and
+places regions within groups less accurately. It is usually faster than
+<code><a href="../reference/layout_shape.html">layout_shape()</a></code>, by up to twice.</li>
 <li>
-<strong><code><a href="../reference/layouts.html">layout_compact()</a></code></strong> draws each group as a
+<strong><code><a href="../reference/layout_compact.html">layout_compact()</a></code></strong> draws each group as a
 round block of hexagons, packed together like a hand drawn election map.
 Blocks are easy to compare, but the shape of each group and the outline
 of the map are lost, and neighbouring blocks don’t always touch where
 the groups do. It is the fastest layout.</li>
 <li>
-<strong><code><a href="../reference/layouts.html">layout_slice()</a></code></strong> cuts a rectangle into a
-piece for each group, so groups are separated by straight lines. Every
-landmass becomes a rectangle, losing features such as Cape York and the
-Great Australian Bight, and groups lose their shapes as much as in the
-compact layout. It is nearly as fast as
-<code><a href="../reference/layouts.html">layout_compact()</a></code>.</li>
+<strong><code><a href="../reference/layout_slice.html">layout_slice()</a></code></strong> cuts a rectangle into a
+piece for each group, separated by straight lines that are then bent so
+that groups touch as on the map. Every landmass becomes a rectangle,
+losing features such as Cape York and the Great Australian Bight, and
+groups lose their shapes as much as in the compact layout. It is nearly
+as fast as <code><a href="../reference/layout_compact.html">layout_compact()</a></code>.</li>
 </ul>
 </div>
 <div class="section level2">
 <h2 id="outline-and-shape">Outline and shape<a class="anchor" aria-label="anchor" href="#outline-and-shape"></a>
 </h2>
-<p><code><a href="../reference/layouts.html">layout_diffusion()</a></code> keeps the outline of the map, while
-<code><a href="../reference/layouts.html">layout_hierarchy()</a></code> keeps the shape of each group. Outlining
+<p><code><a href="../reference/layout_diffusion.html">layout_diffusion()</a></code> keeps the outline of the map, while
+<code><a href="../reference/layout_shape.html">layout_shape()</a></code> keeps the shape of each group. Outlining
 Australia, scaled to the area of the hexagons, shows the difference: the
-diffusion layout fills more of the coastline, while the hierarchy layout
+diffusion layout fills more of the coastline, while the shape layout
 lets the outline go so that each state looks like itself. Queensland,
-for instance, keeps Cape York as its northern tip in the hierarchy
-layout, but is stretched into a band along the top of the map in the
-diffusion layout.</p>
+for instance, keeps Cape York as its northern tip in the shape layout,
+but is stretched into a band along the top of the map in the diffusion
+layout.</p>
 <p><img src="layouts_files/figure-html/outline-1.png" class="r-plt" alt="" width="100%"></p>
 <p>To keep even more of the outline,
 <code>layout_diffusion(cartogram = 0)</code> squeezes the groups into
@@ -151,40 +152,41 @@ further.</p>
 <div class="section level2">
 <h2 id="position-of-each-group">Position of each group<a class="anchor" aria-label="anchor" href="#position-of-each-group"></a>
 </h2>
-<p>Both <code><a href="../reference/layouts.html">layout_hierarchy()</a></code> and
-<code><a href="../reference/layouts.html">layout_diffusion()</a></code> keep each group in the right direction
-from the others, with <code><a href="../reference/layouts.html">layout_hierarchy()</a></code> slightly more
-accurate on most maps. The compact layout is the least accurate, as
-round blocks have to be pushed apart to fit together. They differ in
-which groups touch. On this map, <code><a href="../reference/layouts.html">layout_hierarchy()</a></code> makes
-every state touch exactly the states it borders. The diffusion layout
-lets the ACT touch Victoria, and the compact layout gets five pairs of
-states wrong: the ACT touches South Australia and Victoria, Western
-Australia touches Queensland and Victoria, and New South Wales and
-Victoria don’t touch.</p>
-<p><code><a href="../reference/layouts.html">layout_repair()</a></code> takes any layout and swaps hexagons
-across the borders between groups until groups touch as they do on the
-map. It fixes the ACT in the diffusion layout, and three of the five
-mistakes in the compact layout:</p>
+<p>Both <code><a href="../reference/layout_shape.html">layout_shape()</a></code> and <code><a href="../reference/layout_diffusion.html">layout_diffusion()</a></code>
+keep each group in the right direction from the others, with
+<code><a href="../reference/layout_shape.html">layout_shape()</a></code> slightly more accurate on most maps. The
+compact layout is the least accurate, as round blocks have to be pushed
+apart to fit together.</p>
+<p>After placing the groups, every layout repairs the borders between
+them: it swaps hexagons across the borders until groups touch as they do
+on the map. <code>iterations</code> sets how hard it tries, and
+<code>iterations = 0</code> turns the repair off, which shows what it
+fixes. Without repair, the compact layout gets five pairs of states
+wrong: the ACT touches South Australia and Victoria, Western Australia
+touches Queensland and Victoria, and New South Wales and Victoria don’t
+touch. Repair fixes four of them:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">repaired</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layouts.html">layout_repair</a></span><span class="op">(</span><span class="fu"><a href="../reference/layouts.html">layout_compact</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">unrepaired</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layout_compact.html">layout_compact</a></span><span class="op">(</span><span class="va">state</span>, iterations <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><img src="layouts_files/figure-html/repair-map-1.png" class="r-plt" alt="" width="100%"></p>
-<p>Repairing only swaps hexagons along the borders between groups,
-keeping the hexagons of the layout, so it can’t move whole blocks:
-Western Australia still reaches across to touch Queensland and Victoria.
-<code><a href="../reference/layouts.html">layout_hierarchy()</a></code> makes the same swaps as it places the
-groups, so it doesn’t need repairing.</p>
+<p>Repair only swaps hexagons along the borders between groups, keeping
+the hexagons of the layout, so it can’t move whole blocks: Western
+Australia still reaches across to touch Queensland. On this map, the
+other layouts make every state touch exactly the states it borders,
+though without repair, the ACT touches Victoria in both the diffusion
+and slice layouts. Repair bends the straight borders of
+<code><a href="../reference/layout_slice.html">layout_slice()</a></code>, so use
+<code>layout_slice(iterations = 0)</code> to keep them straight.</p>
 </div>
 <div class="section level2">
 <h2 id="position-of-regions-within-groups">Position of regions within groups<a class="anchor" aria-label="anchor" href="#position-of-regions-within-groups"></a>
 </h2>
-<p><code><a href="../reference/layouts.html">layout_hierarchy()</a></code> places the regions of each group by
+<p><code><a href="../reference/layout_shape.html">layout_shape()</a></code> places the regions of each group by
 fitting the group’s shape on the map to the shape of its hexagons, so on
 most maps, regions keep their order within each group better than with
 the other layouts. Colouring each division by how far east it is within
 its state shows the order. Both layouts keep Perth in the west of
-Western Australia and Brisbane in the east of Queensland, but the
-hierarchy layout keeps more of the outback in Queensland’s west.</p>
+Western Australia and Brisbane in the east of Queensland, but the shape
+layout keeps more of the outback in Queensland’s west.</p>
 <p><img src="layouts_files/figure-html/order-1.png" class="r-plt" alt="" width="100%"></p>
 <p>To measure the order, compare the rank of each division from west to
 east (and from south to north) on the map with its rank in the hexagons
@@ -200,23 +202,53 @@ the same order:</p>
 <span>    <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="va">map</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span>, <span class="va">tile</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span>, method <span class="op">=</span> <span class="st">"spearman"</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">4</span><span class="op">)</span><span class="op">]</span></span>
 <span>  <span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>hierarchy <span class="op">=</span> <span class="va">hierarchy</span>, diffusion <span class="op">=</span> <span class="va">diffusion</span>,</span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>shaped <span class="op">=</span> <span class="va">shaped</span>, diffusion <span class="op">=</span> <span class="va">diffusion</span>,</span>
 <span>            compact <span class="op">=</span> <span class="va">compact</span>, slice <span class="op">=</span> <span class="va">slice</span><span class="op">)</span>, <span class="va">order_kept</span><span class="op">)</span></span>
-<span><span class="co">#&gt; hierarchy diffusion   compact     slice </span></span>
-<span><span class="co">#&gt; 0.8260762 0.7467201 0.8583799 0.7668401</span></span></code></pre></div>
-<p>Across the whole map, the hierarchy and diffusion layouts move
-regions by about the same distance from where they are on the map. The
-hierarchy layout keeps regions in order within groups, while the
-diffusion layout keeps more of the outline.</p>
+<span><span class="co">#&gt;    shaped diffusion   compact     slice </span></span>
+<span><span class="co">#&gt; 0.8568715 0.8587345 0.8045122 0.7256066</span></span></code></pre></div>
+<p>The shape and diffusion layouts are close on this map, and which one
+is ahead changes with small differences in where the hexagons fall.
+Across the whole map, the shape and diffusion layouts move regions by
+about the same distance from where they are on the map. The shape layout
+keeps the shape of each group, while the diffusion layout keeps more of
+the outline.</p>
+</div>
+<div class="section level2">
+<h2 id="measuring-a-map">Measuring a map<a class="anchor" aria-label="anchor" href="#measuring-a-map"></a>
+</h2>
+<p><code><a href="../reference/hexmap_quality.html">hexmap_quality()</a></code> measures how well a hexagon map keeps
+the original map, which helps to compare layouts and their settings on
+your own map. It gives the mean distance that regions move (in hexagon
+widths, after fitting the map to the hexagons), the share of
+neighbouring regions that are still neighbours, and the number of pairs
+of groups that touch on only the map (missing) or only the hexagons
+(extra):</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">maps</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>shaped <span class="op">=</span> <span class="va">shaped</span>, diffusion <span class="op">=</span> <span class="va">diffusion</span>, compact <span class="op">=</span> <span class="va">compact</span>, slice <span class="op">=</span> <span class="va">slice</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">maps</span>, <span class="kw">function</span><span class="op">(</span><span class="va">hex</span><span class="op">)</span> <span class="fu"><a href="../reference/hexmap_quality.html">hexmap_quality</a></span><span class="op">(</span><span class="va">hex</span>, <span class="va">election</span>, <span class="va">state</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;           displacement neighbours_kept missing_contacts extra_contacts</span></span>
+<span><span class="co">#&gt; shaped        2.888712       0.5043478                0              0</span></span>
+<span><span class="co">#&gt; diffusion     2.893507       0.5478261                0              0</span></span>
+<span><span class="co">#&gt; compact       3.209319       0.4579710                0              0</span></span>
+<span><span class="co">#&gt; slice         3.142906       0.4869565                0              0</span></span></code></pre></div>
+<p>With <code>regions = TRUE</code>, it measures each region instead, to
+show where a map is least accurate:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">quality</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap_quality.html">hexmap_quality</a></span><span class="op">(</span><span class="va">shaped</span>, <span class="va">election</span>, <span class="va">state</span>, regions <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">shaped</span>, <span class="va">quality</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">geom_sf</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="va">displacement</span><span class="op">)</span>, colour <span class="op">=</span> <span class="st">"white"</span>, linewidth <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"Hexagon widths\nmoved"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_void</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<p><img src="layouts_files/figure-html/quality-regions-1.png" class="r-plt" alt="" width="100%"></p>
 </div>
 <div class="section level2">
 <h2 id="nested-groups">Nested groups<a class="anchor" aria-label="anchor" href="#nested-groups"></a>
 </h2>
-<p>Groups can be nested, outermost first and separated by
-<code>/</code>, to keep regions together within each group. Here, each
-state’s divisions are split into those within 60 km of its capital city
-and the rest of the state:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<p>Selecting several columns as groups nests them, outermost first, to
+keep regions together within each group. Here, each state’s divisions
+are split into those within 60 km of its capital city and the rest of
+the state:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">capitals</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  state <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"NSW"</span>, <span class="st">"VIC"</span>, <span class="st">"QLD"</span>, <span class="st">"WA"</span>, <span class="st">"SA"</span>, <span class="st">"TAS"</span>, <span class="st">"ACT"</span>, <span class="st">"NT"</span><span class="op">)</span>,</span>
 <span>  lon <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">151.21</span>, <span class="fl">144.96</span>, <span class="fl">153.03</span>, <span class="fl">115.86</span>, <span class="fl">138.60</span>, <span class="fl">147.33</span>, <span class="fl">149.13</span>, <span class="fl">130.84</span><span class="op">)</span>,</span>
@@ -228,16 +260,42 @@ and the rest of the state:</p>
 <span>                          by_element <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">election</span><span class="op">$</span><span class="va">area</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">to_capital</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">60e3</span>, <span class="st">"Capital city"</span>, <span class="st">"Rest of state"</span><span class="op">)</span></span></code></pre></div>
 <p>Every layout keeps the hexagons of each inner group together, within
-the hexagons of its outer group. <code><a href="../reference/layouts.html">layout_slice()</a></code> cuts apart
-the groups at every level, so all of its borders are straight. The other
-layouts lay out the states as before, then split each state’s hexagons
-between its inner groups, by where their divisions were placed.
-<code>gap</code> can give a gap for each level, here a wide gap between
-states and a narrow gap within them:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">nested</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layouts.html">layout_hierarchy</a></span><span class="op">(</span><span class="va">state</span> <span class="op">/</span> <span class="va">area</span>, gap <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.25</span>, <span class="fl">0.05</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">nested_slice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layouts.html">layout_slice</a></span><span class="op">(</span><span class="va">state</span> <span class="op">/</span> <span class="va">area</span>, gap <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.25</span>, <span class="fl">0.05</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+the hexagons of its outer group. <code><a href="../reference/layout_slice.html">layout_slice()</a></code> cuts apart
+the groups at every level with straight borders. The other layouts lay
+out the states as before, then split each state’s hexagons between its
+inner groups, by where their divisions were placed. Every layout then
+repairs the borders between the inner groups of each state, as it does
+between states. The <code>gap</code> of <code><a href="../reference/hexmap.html">hexmap()</a></code> can give a
+gap for each level, here a wide gap between states and a narrow gap
+within them:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">nested</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layout_shape.html">layout_shape</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">state</span>, <span class="va">area</span><span class="op">)</span><span class="op">)</span>, gap <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.25</span>, <span class="fl">0.05</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">nested_slice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layout_slice.html">layout_slice</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">state</span>, <span class="va">area</span><span class="op">)</span><span class="op">)</span>, gap <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.25</span>, <span class="fl">0.05</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><img src="layouts_files/figure-html/nested-plot-1.png" class="r-plt" alt="" width="100%"></p>
+</div>
+<div class="section level2">
+<h2 id="islands">Islands<a class="anchor" aria-label="anchor" href="#islands"></a>
+</h2>
+<p>Each layout tiles landmasses that are far apart separately, with one
+hexagon for each of their regions and empty hexagons between them.
+<code>island_gap</code> is the distance on the map, in hexagon widths,
+beyond which landmasses are separate. On this map, Bass Strait is
+narrower than half a hexagon, so by default Tasmania is tiled together
+with the mainland. A smaller <code>island_gap</code> separates it, and
+<code>island_spacing</code> sets the least number of empty hexagons
+between landmasses:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">islands</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layout_compact.html">layout_compact</a></span><span class="op">(</span><span class="va">state</span>, island_gap <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">islands_apart</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="../reference/layout_slice.html">layout_slice</a></span><span class="op">(</span><span class="va">state</span>, island_gap <span class="op">=</span> <span class="fl">0.1</span>, island_spacing <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><img src="layouts_files/figure-html/islands-plot-1.png" class="r-plt" alt="" width="100%"></p>
+<p>Each layout places the landmasses in its own way:
+<code><a href="../reference/layout_shape.html">layout_shape()</a></code> and <code><a href="../reference/layout_diffusion.html">layout_diffusion()</a></code> grow the
+hexagons of each landmass over its warped shape,
+<code><a href="../reference/layout_compact.html">layout_compact()</a></code> packs the blocks of each landmass
+separately, and <code><a href="../reference/layout_slice.html">layout_slice()</a></code> draws each landmass as its
+own rectangle. Repairing the borders never moves hexagons between
+landmasses. Use <code>island_gap = Inf</code> to tile all land
+together.</p>
 </div>
 <div class="section level2">
 <h2 id="which-to-choose">Which to choose<a class="anchor" aria-label="anchor" href="#which-to-choose"></a>
@@ -261,7 +319,7 @@ states and a narrow gap within them:</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><code><a href="../reference/layouts.html">layout_hierarchy()</a></code></td>
+<td><code><a href="../reference/layout_shape.html">layout_shape()</a></code></td>
 <td>Fair</td>
 <td>Best</td>
 <td>Best</td>
@@ -269,7 +327,7 @@ states and a narrow gap within them:</p>
 <td>Slowest</td>
 </tr>
 <tr class="even">
-<td><code><a href="../reference/layouts.html">layout_diffusion()</a></code></td>
+<td><code><a href="../reference/layout_diffusion.html">layout_diffusion()</a></code></td>
 <td>Best</td>
 <td>Good</td>
 <td>Good</td>
@@ -277,7 +335,7 @@ states and a narrow gap within them:</p>
 <td>Medium</td>
 </tr>
 <tr class="odd">
-<td><code><a href="../reference/layouts.html">layout_compact()</a></code></td>
+<td><code><a href="../reference/layout_compact.html">layout_compact()</a></code></td>
 <td>Poor</td>
 <td>Poor</td>
 <td>Fair</td>
@@ -285,7 +343,7 @@ states and a narrow gap within them:</p>
 <td>Fastest</td>
 </tr>
 <tr class="even">
-<td><code><a href="../reference/layouts.html">layout_slice()</a></code></td>
+<td><code><a href="../reference/layout_slice.html">layout_slice()</a></code></td>
 <td>Rectangle</td>
 <td>Poor</td>
 <td>Good</td>
@@ -299,19 +357,19 @@ Australian electoral divisions and local government areas, US states and
 counties, and the countries of the world. The ratings are relative to
 each other, and one map can differ from the overall pattern. On the
 world map, for instance, with a few large groups,
-<code><a href="../reference/layouts.html">layout_diffusion()</a></code> keeps the shapes of the continents
-better than <code><a href="../reference/layouts.html">layout_hierarchy()</a></code>.</p>
+<code><a href="../reference/layout_diffusion.html">layout_diffusion()</a></code> keeps the shapes of the continents
+better than <code><a href="../reference/layout_shape.html">layout_shape()</a></code>.</p>
 <ul>
-<li>Use <code><a href="../reference/layouts.html">layout_hierarchy()</a></code>, the default, when the groups
-should be recognisable and in the right places, such as states on an
-election map.</li>
-<li>Use <code><a href="../reference/layouts.html">layout_diffusion()</a></code> when the outline of the whole
+<li>Use <code><a href="../reference/layout_shape.html">layout_shape()</a></code>, the default, when the groups should
+be recognisable and in the right places, such as states on an election
+map.</li>
+<li>Use <code><a href="../reference/layout_diffusion.html">layout_diffusion()</a></code> when the outline of the whole
 map matters more than the shape of each group, or for a faster
 layout.</li>
-<li>Use <code><a href="../reference/layouts.html">layout_compact()</a></code> or <code><a href="../reference/layouts.html">layout_slice()</a></code> for
+<li>Use <code><a href="../reference/layout_compact.html">layout_compact()</a></code> or <code><a href="../reference/layout_slice.html">layout_slice()</a></code> for
 a stylised map, where the groups are easy to compare but don’t need to
-look like themselves. Wrap them in <code><a href="../reference/layouts.html">layout_repair()</a></code> so that
-groups touch as they do on the map.</li>
+look like themselves. Use <code>layout_slice(iterations = 0)</code> to
+keep the straight borders between groups.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

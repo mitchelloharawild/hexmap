@@ -21,8 +21,8 @@ remotes::install_github("mitchelloharawild/hexmap")
 [`hexmap()`](https://pkg.mitchelloharawild.com/hexmap/reference/hexmap.md)
 replaces each region of an `sf` object with a hexagon, keeping every
 other column and the order of the rows. Regions are placed to keep their
-relative positions, and distant islands such as Tasmania are tiled
-separately.
+relative positions, and distant islands are tiled separately (set by the
+layout’s `island_gap`).
 
 ``` r
 
@@ -58,15 +58,18 @@ group together and touching the same neighbouring groups as on the map:
 
 ``` r
 
-hex <- hexmap(aus_election_2025, layout_hierarchy(state))
+hex <- hexmap(aus_election_2025, layout_shape(state))
 plot(hex["state"])
 ```
 
 ![](reference/figures/README-usage-group-1.png)
 
-Choose another layout to change how the groups are arranged. Groups can
-also be nested, such as `layout_hierarchy(state / region)`, to keep
-regions together within each state. See
+Choose another layout to change how the groups are arranged. Groups are
+columns of the map, selected as in
+[`dplyr::select()`](https://dplyr.tidyverse.org/reference/select.html),
+and selecting several nests them, such as
+`layout_shape(c(state, region))`, to keep regions together within each
+state. See
 [`vignette("layouts")`](https://pkg.mitchelloharawild.com/hexmap/articles/layouts.html)
 for how the layouts compare.
 
@@ -85,7 +88,7 @@ with `crs`. See
 
 ``` r
 
-hex <- hexmap(aus_election_2025, layout_hierarchy(state), crs = 3577)
+hex <- hexmap(aus_election_2025, layout_shape(state), crs = 3577)
 plot(hex["state"])
 ```
 
@@ -93,12 +96,13 @@ plot(hex["state"])
 
 Given a geometry column,
 [`hexmap()`](https://pkg.mitchelloharawild.com/hexmap/reference/hexmap.md)
-returns a geometry column of hexagons, so you can keep both:
+returns a geometry column of hexagons, so you can keep both. Groups are
+columns of the map, so this works only without groups:
 
 ``` r
 
 aus_election_2025 |>
-  dplyr::mutate(hex = hexmap(geometry, layout_hierarchy(state)))
+  dplyr::mutate(hex = hexmap(geometry))
 #> Simple feature collection with 150 features and 3 fields
 #> Active geometry column: geometry
 #> Geometry type: MULTIPOLYGON
@@ -108,16 +112,16 @@ aus_election_2025 |>
 #> # A tibble: 150 × 5
 #>    division  state party                      geometry                       hex
 #>  * <chr>     <chr> <chr>            <MULTIPOLYGON [°]>             <POLYGON [m]>
-#>  1 Adelaide  SA    ALP   (((138.6264 -34.96455, 138.6… ((-194541.5 263194.1, -1…
-#>  2 Aston     VIC   ALP   (((145.3043 -37.82152, 145.2… ((983055.9 -1368533, 983…
-#>  3 Ballarat  VIC   ALP   (((144.4153 -37.38247, 144.3… ((-194541.5 -552669.3, -…
-#>  4 Banks     NSW   ALP   (((151.0724 -33.92941, 150.9… ((1218575 -552669.3, 121…
-#>  5 Barker    SA    LP    (((138.8476 -34.68052, 138.9… ((-430061 -144737.6, -43…
-#>  6 Barton    NSW   ALP   (((151.1301 -33.98377, 151.1… ((1701390 -967399.9, 170…
-#>  7 Bass      TAS   ALP   (((148.116 -40.51267, 148.11… ((1336335 -2252385, 1218…
-#>  8 Bean      ACT   ALP   (((148.8042 -35.71401, 148.8… ((1571855 -756635.2, 167…
-#>  9 Bendigo   VIC   ALP   (((144.8124 -37.21391, 144.8… ((-312301.3 -348703.5, -…
-#> 10 Bennelong NSW   ALP   (((151.0733 -33.81869, 151.1… ((1336335 -348703.5, 133…
+#>  1 Adelaide  SA    ALP   (((138.6264 -34.96455, 138.6… ((-930317.1 359562.8, -1…
+#>  2 Aston     VIC   ALP   (((145.3043 -37.82152, 145.2… ((286260 -483306.5, 1646…
+#>  3 Ballarat  VIC   ALP   (((144.4153 -37.38247, 144.3… ((-1173633 -483306.5, -1…
+#>  4 Banks     NSW   ALP   (((151.0724 -33.92941, 150.9… ((1137864 -694023.9, 101…
+#>  5 Barker    SA    LP    (((138.8476 -34.68052, 138.9… ((-930317.1 -61871.87, -…
+#>  6 Barton    NSW   ALP   (((151.1301 -33.98377, 151.1… ((1259522 -904741.2, 113…
+#>  7 Bass      TAS   ALP   (((148.116 -40.51267, 148.11… ((1259522 -1747611, 1137…
+#>  8 Bean      ACT   ALP   (((148.8042 -35.71401, 148.8… ((772890.8 -904741.2, 65…
+#>  9 Bendigo   VIC   ALP   (((144.8124 -37.21391, 144.8… ((-687001.7 359562.8, -8…
+#> 10 Bennelong NSW   ALP   (((151.0733 -33.81869, 151.1… ((1137864 -272589.2, 101…
 #> # ℹ 140 more rows
 ```
 
@@ -171,7 +175,7 @@ grid <- calculate_grid(election, grid_type = "hexagonal", seed = 1)
 election_geogrid <- assign_polygons(election, grid)
 
 # hexmap
-election_hexmap <- hexmap(election, layout_hierarchy(state))
+election_hexmap <- hexmap(election, layout_shape(state))
 ```
 
 ![](reference/figures/README-comparison-1.png)

@@ -38,7 +38,7 @@ projection is equal-area.
 
 ``` r
 
-ced_hex <- hexmap(ced, layout_hierarchy(state), crs = 3577)
+ced_hex <- hexmap(ced, layout_shape(state), crs = 3577)
 ggplot(ced_hex) +
   geom_sf(aes(fill = state))
 ```
@@ -80,7 +80,7 @@ it will be plotted in.
 ``` r
 
 globe <- "+proj=ortho +lat_0=0 +lon_0=90"
-globe_hex <- hexmap(ced, layout_hierarchy(state), crs = globe)
+globe_hex <- hexmap(ced, layout_shape(state), crs = globe)
 ggplot(globe_hex) +
   geom_sf(aes(fill = state))
 ```
@@ -92,9 +92,9 @@ Compared with the Albers hexagons plotted on the same globe:
 ![](projections_files/figure-html/globe-compare-1.png)
 
 The hexagons made on the globe are regular, and tile the outline of
-Australia as it appears from this viewpoint. The hexagon size,
-`island_gap`, the gap between groups and the layouts are all measured in
-the plane of this projection.
+Australia as it appears from this viewpoint. The hexagon size, the `gap`
+between groups, and the layouts (including their `island_gap`) are all
+measured in the plane of this projection.
 
 An orthographic globe only shows one hemisphere, so centre it well away
 from the region. Hexagons on the edge of a region near the horizon may

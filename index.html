@@ -10,8 +10,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Convert a Map into a Hexagon Tile Map">
-<meta name="description" content="Converts a map of regions, as an sf object, into a map of equally sized hexagons with one hexagon for each region. Regions are allocated hexagons by minimising the total squared displacement of all regions, so regions keep their relative positions, while distant islands are tiled separately. Groups of regions (such as states) can be kept together using one of several layouts, including a diffusion cartogram (Gastner and Newman, 2004) &lt;doi:10.1073/pnas.0400280101&gt; and spatially ordered treemaps (Wood and Dykes, 2008) &lt;doi:10.1109/TVCG.2008.165&gt;. This makes small but important regions as visible as large, sparsely populated ones.">
-<meta property="og:description" content="Converts a map of regions, as an sf object, into a map of equally sized hexagons with one hexagon for each region. Regions are allocated hexagons by minimising the total squared displacement of all regions, so regions keep their relative positions, while distant islands are tiled separately. Groups of regions (such as states) can be kept together using one of several layouts, including a diffusion cartogram (Gastner and Newman, 2004) &lt;doi:10.1073/pnas.0400280101&gt; and spatially ordered treemaps (Wood and Dykes, 2008) &lt;doi:10.1109/TVCG.2008.165&gt;. This makes small but important regions as visible as large, sparsely populated ones.">
+<meta name="description" content="Converts a map of regions, as an sf object, into a map of equally sized hexagons with one hexagon for each region. Regions are allocated hexagons by minimising the total squared displacement of all regions, so regions keep their relative positions, while distant islands are tiled separately. Groups of regions (such as states) can be kept together using one of several layouts, including a flow-based cartogram (Gastner, Seguy and More, 2018) &lt;doi:10.1073/pnas.1712674115&gt; and spatially ordered treemaps (Wood and Dykes, 2008) &lt;doi:10.1109/TVCG.2008.165&gt;. This makes small but important regions as visible as large, sparsely populated ones.">
+<meta property="og:description" content="Converts a map of regions, as an sf object, into a map of equally sized hexagons with one hexagon for each region. Regions are allocated hexagons by minimising the total squared displacement of all regions, so regions keep their relative positions, while distant islands are tiled separately. Groups of regions (such as states) can be kept together using one of several layouts, including a flow-based cartogram (Gastner, Seguy and More, 2018) &lt;doi:10.1073/pnas.1712674115&gt; and spatially ordered treemaps (Wood and Dykes, 2008) &lt;doi:10.1109/TVCG.2008.165&gt;. This makes small but important regions as visible as large, sparsely populated ones.">
 <meta property="og:image" content="https://pkg.mitchelloharawild.com/hexmap/pkgdown/social-card.png">
 <meta property="og:image:alt" content="The hexmap hex sticker">
 <meta name="twitter:card" content="summary">
@@ -76,7 +76,7 @@
 <div class="section level2">
 <h2 id="usage">Usage<a class="anchor" aria-label="anchor" href="#usage"></a>
 </h2>
-<p><code><a href="reference/hexmap.html">hexmap()</a></code> replaces each region of an <code>sf</code> object with a hexagon, keeping every other column and the order of the rows. Regions are placed to keep their relative positions, and distant islands such as Tasmania are tiled separately.</p>
+<p><code><a href="reference/hexmap.html">hexmap()</a></code> replaces each region of an <code>sf</code> object with a hexagon, keeping every other column and the order of the rows. Regions are placed to keep their relative positions, and distant islands are tiled separately (set by the layout’s <code>island_gap</code>).</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://pkg.mitchelloharawild.com/hexmap/">hexmap</a></span><span class="op">)</span></span>
 <span><span class="va">hex</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">aus_election_2025</span><span class="op">)</span></span>
@@ -104,23 +104,23 @@
 <p><img src="reference/figures/README-usage-1.png" alt="" width="70%"></p>
 <p>Give the layout a group, such as a state, to keep the hexagons of each group together and touching the same neighbouring groups as on the map:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">hex</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">aus_election_2025</span>, <span class="fu"><a href="reference/layouts.html">layout_hierarchy</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">hex</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">aus_election_2025</span>, <span class="fu"><a href="reference/layout_shape.html">layout_shape</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">hex</span><span class="op">[</span><span class="st">"state"</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <p><img src="reference/figures/README-usage-group-1.png" alt="" width="70%"></p>
-<p>Choose another layout to change how the groups are arranged. Groups can also be nested, such as <code>layout_hierarchy(state / region)</code>, to keep regions together within each state. See <a href="https://pkg.mitchelloharawild.com/hexmap/articles/layouts.html"><code>vignette("layouts")</code></a> for how the layouts compare.</p>
+<p>Choose another layout to change how the groups are arranged. Groups are columns of the map, selected as in <code><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">dplyr::select()</a></code>, and selecting several nests them, such as <code>layout_shape(c(state, region))</code>, to keep regions together within each state. See <a href="https://pkg.mitchelloharawild.com/hexmap/articles/layouts.html"><code>vignette("layouts")</code></a> for how the layouts compare.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">hex</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">aus_election_2025</span>, <span class="fu"><a href="reference/layouts.html">layout_compact</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">hex</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">aus_election_2025</span>, <span class="fu"><a href="reference/layout_compact.html">layout_compact</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">hex</span><span class="op">[</span><span class="st">"state"</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <p><img src="reference/figures/README-usage-layout-1.png" alt="" width="70%"></p>
 <p>The hexagons are regular in the projection they are made in, which is an equal-area projection for longitude/latitude maps unless you choose one with <code>crs</code>. See <a href="https://pkg.mitchelloharawild.com/hexmap/articles/projections.html"><code>vignette("projections")</code></a>.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">hex</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">aus_election_2025</span>, <span class="fu"><a href="reference/layouts.html">layout_hierarchy</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span>, crs <span class="op">=</span> <span class="fl">3577</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">hex</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">aus_election_2025</span>, <span class="fu"><a href="reference/layout_shape.html">layout_shape</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span>, crs <span class="op">=</span> <span class="fl">3577</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">hex</span><span class="op">[</span><span class="st">"state"</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <p><img src="reference/figures/README-usage-crs-1.png" alt="" width="70%"></p>
-<p>Given a geometry column, <code><a href="reference/hexmap.html">hexmap()</a></code> returns a geometry column of hexagons, so you can keep both:</p>
+<p>Given a geometry column, <code><a href="reference/hexmap.html">hexmap()</a></code> returns a geometry column of hexagons, so you can keep both. Groups are columns of the map, so this works only without groups:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">aus_election_2025</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>hex <span class="op">=</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">geometry</span>, <span class="fu"><a href="reference/layouts.html">layout_hierarchy</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>hex <span class="op">=</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">geometry</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Simple feature collection with 150 features and 3 fields</span></span>
 <span><span class="co">#&gt; Active geometry column: geometry</span></span>
 <span><span class="co">#&gt; Geometry type: MULTIPOLYGON</span></span>
@@ -130,16 +130,16 @@
 <span><span class="co">#&gt; # A tibble: 150 × 5</span></span>
 <span><span class="co">#&gt;    division  state party                      geometry                       hex</span></span>
 <span><span class="co">#&gt;  * &lt;chr&gt;     &lt;chr&gt; &lt;chr&gt;            &lt;MULTIPOLYGON [°]&gt;             &lt;POLYGON [m]&gt;</span></span>
-<span><span class="co">#&gt;  1 Adelaide  SA    ALP   (((138.6264 -34.96455, 138.6… ((-194541.5 263194.1, -1…</span></span>
-<span><span class="co">#&gt;  2 Aston     VIC   ALP   (((145.3043 -37.82152, 145.2… ((983055.9 -1368533, 983…</span></span>
-<span><span class="co">#&gt;  3 Ballarat  VIC   ALP   (((144.4153 -37.38247, 144.3… ((-194541.5 -552669.3, -…</span></span>
-<span><span class="co">#&gt;  4 Banks     NSW   ALP   (((151.0724 -33.92941, 150.9… ((1218575 -552669.3, 121…</span></span>
-<span><span class="co">#&gt;  5 Barker    SA    LP    (((138.8476 -34.68052, 138.9… ((-430061 -144737.6, -43…</span></span>
-<span><span class="co">#&gt;  6 Barton    NSW   ALP   (((151.1301 -33.98377, 151.1… ((1701390 -967399.9, 170…</span></span>
-<span><span class="co">#&gt;  7 Bass      TAS   ALP   (((148.116 -40.51267, 148.11… ((1336335 -2252385, 1218…</span></span>
-<span><span class="co">#&gt;  8 Bean      ACT   ALP   (((148.8042 -35.71401, 148.8… ((1571855 -756635.2, 167…</span></span>
-<span><span class="co">#&gt;  9 Bendigo   VIC   ALP   (((144.8124 -37.21391, 144.8… ((-312301.3 -348703.5, -…</span></span>
-<span><span class="co">#&gt; 10 Bennelong NSW   ALP   (((151.0733 -33.81869, 151.1… ((1336335 -348703.5, 133…</span></span>
+<span><span class="co">#&gt;  1 Adelaide  SA    ALP   (((138.6264 -34.96455, 138.6… ((-930317.1 359562.8, -1…</span></span>
+<span><span class="co">#&gt;  2 Aston     VIC   ALP   (((145.3043 -37.82152, 145.2… ((286260 -483306.5, 1646…</span></span>
+<span><span class="co">#&gt;  3 Ballarat  VIC   ALP   (((144.4153 -37.38247, 144.3… ((-1173633 -483306.5, -1…</span></span>
+<span><span class="co">#&gt;  4 Banks     NSW   ALP   (((151.0724 -33.92941, 150.9… ((1137864 -694023.9, 101…</span></span>
+<span><span class="co">#&gt;  5 Barker    SA    LP    (((138.8476 -34.68052, 138.9… ((-930317.1 -61871.87, -…</span></span>
+<span><span class="co">#&gt;  6 Barton    NSW   ALP   (((151.1301 -33.98377, 151.1… ((1259522 -904741.2, 113…</span></span>
+<span><span class="co">#&gt;  7 Bass      TAS   ALP   (((148.116 -40.51267, 148.11… ((1259522 -1747611, 1137…</span></span>
+<span><span class="co">#&gt;  8 Bean      ACT   ALP   (((148.8042 -35.71401, 148.8… ((772890.8 -904741.2, 65…</span></span>
+<span><span class="co">#&gt;  9 Bendigo   VIC   ALP   (((144.8124 -37.21391, 144.8… ((-687001.7 359562.8, -8…</span></span>
+<span><span class="co">#&gt; 10 Bennelong NSW   ALP   (((151.0733 -33.81869, 151.1… ((1137864 -272589.2, 101…</span></span>
 <span><span class="co">#&gt; # ℹ 140 more rows</span></span></code></pre></div>
 </div>
 <div class="section level2">
@@ -170,7 +170,7 @@
 <span><span class="va">election_geogrid</span> <span class="op">&lt;-</span> <span class="fu">assign_polygons</span><span class="op">(</span><span class="va">election</span>, <span class="va">grid</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># hexmap</span></span>
-<span><span class="va">election_hexmap</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="reference/layouts.html">layout_hierarchy</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">election_hexmap</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hexmap.html">hexmap</a></span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="reference/layout_shape.html">layout_shape</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><img src="reference/figures/README-comparison-1.png" alt="" width="100%"></p>
 <p>Colouring the divisions by state shows the difference: geogrid scatters each state’s divisions across the grid, putting four of Tasmania’s five seats on the mainland, while hexmap keeps each state in one piece, touching the same states as on the map.</p>
 <p><img src="reference/figures/README-states-1.png" alt="" width="100%"></p>

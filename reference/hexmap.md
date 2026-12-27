@@ -8,7 +8,7 @@ layout moves them), so regions keep their relative positions.
 ## Usage
 
 ``` r
-hexmap(object, layout = layout_hierarchy(), island_gap = 0.5, crs = NULL, ...)
+hexmap(object, layout = layout_shape(), gap = 0.1, crs = NULL)
 ```
 
 ## Arguments
@@ -16,27 +16,31 @@ hexmap(object, layout = layout_hierarchy(), island_gap = 0.5, crs = NULL, ...)
 - object:
 
   An sf object, or a geometry column (sfc), of regions in a projected or
-  longitude/latitude coordinate reference system.
+  longitude/latitude coordinate reference system. Groups are columns of
+  the map, so a layout with groups needs an sf object.
 
 - layout:
 
   How the hexagons, and the groups of regions, are arranged, as a layout
   function such as
-  [`layout_hierarchy()`](https://pkg.mitchelloharawild.com/hexmap/reference/layouts.md)
+  [`layout_shape()`](https://pkg.mitchelloharawild.com/hexmap/reference/layout_shape.md)
   (the default),
-  [`layout_diffusion()`](https://pkg.mitchelloharawild.com/hexmap/reference/layouts.md),
-  [`layout_compact()`](https://pkg.mitchelloharawild.com/hexmap/reference/layouts.md)
+  [`layout_diffusion()`](https://pkg.mitchelloharawild.com/hexmap/reference/layout_diffusion.md),
+  [`layout_compact()`](https://pkg.mitchelloharawild.com/hexmap/reference/layout_compact.md)
   or
-  [`layout_slice()`](https://pkg.mitchelloharawild.com/hexmap/reference/layouts.md),
-  optionally wrapped in
-  [`layout_repair()`](https://pkg.mitchelloharawild.com/hexmap/reference/layouts.md)
-  to fix which groups touch. The groups are given to the layout, as in
-  `layout_hierarchy(state)`.
+  [`layout_slice()`](https://pkg.mitchelloharawild.com/hexmap/reference/layout_slice.md),
+  or a custom layout (see the Custom layouts section of
+  [layouts](https://pkg.mitchelloharawild.com/hexmap/reference/layouts.md)).
+  The groups are given to the layout, as in `layout_shape(state)`.
 
-- island_gap:
+- gap:
 
-  The distance, in hexagon widths, beyond which landmasses are tiled as
-  separate islands. Use `Inf` to tile all land together.
+  The width of the gap between groups, as a fraction of the hexagon
+  width, from 0 to 1, or a vector with one for each level of nested
+  groups (outermost first). The hexagons along group borders are trimmed
+  to make this gap, so they are slightly smaller than other hexagons,
+  and a border between outer groups takes the largest gap of any level
+  it separates. Without groups, there are no borders to trim.
 
 - crs:
 
@@ -48,40 +52,36 @@ hexmap(object, layout = layout_hierarchy(), island_gap = 0.5, crs = NULL, ...)
   Lambert azimuthal equal-area CRS centred on the data
   (`"+proj=laea +lat_0=... +lon_0=..."`).
 
-- ...:
-
-  Not used. The groups of regions, and the gap between them, are now
-  arguments of the layout, such as `layout_hierarchy(state, gap = 0.1)`.
-
 ## Value
 
 For an sf object, `object` with its geometry replaced by hexagons,
 keeping all of its other columns and the order of its rows, so the
 hexagons can be joined to or compared with the original regions. For a
 geometry column, a geometry column of hexagons in the same order, so
-`hexmap()` can be used within
+`hexmap()` (without groups) can be used within
 [`dplyr::mutate()`](https://dplyr.tidyverse.org/reference/mutate.html)
 to add the hexagons as another geometry column. The hexagons are in the
 coordinate reference system they were made in.
 
 ## Details
 
-Landmasses that are further apart than `island_gap` hexagon widths are
-tiled separately, with one hexagon for each region on that landmass.
-Their hexagons are separated by at least one empty hexagon, so islands
-such as Tasmania remain distinct from the mainland.
+Landmasses that are far apart, such as distant islands, are tiled
+separately by the layout, with one hexagon for each region on that
+landmass and empty hexagons between landmasses, so that islands remain
+distinct. The layout's `island_gap` and `island_spacing` set which
+landmasses are separate and how far apart their hexagons are.
 
 The hexagons are arranged by `layout`, which also sets the groups of
-regions (e.g. states) to keep together, such as
-`layout_hierarchy(state)`. The hexagons of each group are kept
-contiguous, and a gap is cut along the borders between groups, so that
-each group is visually distinct. Groups can be nested, such as
-`layout_hierarchy(state / region)`, to keep regions together within each
-state. Groups usually need a very different area of hexagons than they
-cover on the map, so the map is distorted to fit them, and each layout
-distorts it differently. Without groups, all regions form a single
-group, so the layout only sets the shape of the hexagons and where
-regions are placed within them. See
+regions (e.g. states) to keep together, such as `layout_shape(state)`.
+The hexagons of each group are kept contiguous, and a gap of `gap` is
+cut along the borders between groups, so that each group is visually
+distinct. Groups are columns of the map, and selecting several columns
+nests them, such as `layout_shape(c(state, region))`, to keep regions
+together within each state. Groups usually need a very different area of
+hexagons than they cover on the map, so the map is distorted to fit
+them, and each layout distorts it differently. Without groups, all
+regions form a single group, so the layout only sets the shape of the
+hexagons and where regions are placed within them. See
 [layouts](https://pkg.mitchelloharawild.com/hexmap/reference/layouts.md)
 for the available layouts, and
 [`vignette("layouts")`](https://pkg.mitchelloharawild.com/hexmap/articles/layouts.md)
@@ -131,8 +131,14 @@ head(election_hex)
 #> 6 Barton   NSW   ALP   ((1400918 -3817828, 1279257 -3747587, 1279257 -3607104, …
 
 # \donttest{
-# Keep the divisions of each state together (takes a few seconds)
-election_hex <- hexmap(election, layout_hierarchy(state))
+# Keep the divisions of each state together (takes a few seconds). The
+# borders between states are repaired at random, so set a seed to make the
+# same map each time.
+set.seed(2025)
+election_hex <- hexmap(election, layout_shape(state))
+
+# A wider gap between states
+election_wide <- hexmap(election, layout_shape(state), gap = 0.3)
 # }
 
 library(ggplot2)
@@ -143,13 +149,12 @@ ggplot(election_hex) +
 # \donttest{
 # Hexagons made for a globe centred on Australia
 globe <- "+proj=ortho +lat_0=-25 +lon_0=134"
-ggplot(hexmap(election, layout_hierarchy(state), crs = globe)) +
+ggplot(hexmap(election, layout_shape(state), crs = globe)) +
   geom_sf(aes(fill = state)) +
   coord_sf(crs = globe)
 
 # }
-# \donttest{
-# Add the hexagons as a second geometry column, alongside the regions
-election <- dplyr::mutate(election, hex = hexmap(geometry, layout_hierarchy(state)))
-# }
+# Add the hexagons (without groups) as a second geometry column, alongside
+# the regions
+election <- dplyr::mutate(election, hex = hexmap(geometry))
 ```

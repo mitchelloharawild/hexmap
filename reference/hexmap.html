@@ -51,7 +51,7 @@ layout moves them), so regions keep their relative positions.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">hexmap</span><span class="op">(</span><span class="va">object</span>, layout <span class="op">=</span> <span class="fu"><a href="layouts.html">layout_hierarchy</a></span><span class="op">(</span><span class="op">)</span>, island_gap <span class="op">=</span> <span class="fl">0.5</span>, crs <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">hexmap</span><span class="op">(</span><span class="va">object</span>, layout <span class="op">=</span> <span class="fu"><a href="layout_shape.html">layout_shape</a></span><span class="op">(</span><span class="op">)</span>, gap <span class="op">=</span> <span class="fl">0.1</span>, crs <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -60,20 +60,25 @@ layout moves them), so regions keep their relative positions.</p>
 
 <dl><dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
 <dd><p>An sf object, or a geometry column (sfc), of regions in a
-projected or longitude/latitude coordinate reference system.</p></dd>
+projected or longitude/latitude coordinate reference system. Groups are
+columns of the map, so a layout with groups needs an sf object.</p></dd>
 
 
 <dt id="arg-layout">layout<a class="anchor" aria-label="anchor" href="#arg-layout"></a></dt>
 <dd><p>How the hexagons, and the groups of regions, are arranged,
-as a layout function such as <code><a href="layouts.html">layout_hierarchy()</a></code> (the default),
-<code><a href="layouts.html">layout_diffusion()</a></code>, <code><a href="layouts.html">layout_compact()</a></code> or <code><a href="layouts.html">layout_slice()</a></code>, optionally
-wrapped in <code><a href="layouts.html">layout_repair()</a></code> to fix which groups touch. The groups are
-given to the layout, as in <code>layout_hierarchy(state)</code>.</p></dd>
+as a layout function such as <code><a href="layout_shape.html">layout_shape()</a></code> (the default),
+<code><a href="layout_diffusion.html">layout_diffusion()</a></code>, <code><a href="layout_compact.html">layout_compact()</a></code> or <code><a href="layout_slice.html">layout_slice()</a></code>, or a custom
+layout (see the Custom layouts section of <a href="layouts.html">layouts</a>). The groups are
+given to the layout, as in <code>layout_shape(state)</code>.</p></dd>
 
 
-<dt id="arg-island-gap">island_gap<a class="anchor" aria-label="anchor" href="#arg-island-gap"></a></dt>
-<dd><p>The distance, in hexagon widths, beyond which landmasses
-are tiled as separate islands. Use <code>Inf</code> to tile all land together.</p></dd>
+<dt id="arg-gap">gap<a class="anchor" aria-label="anchor" href="#arg-gap"></a></dt>
+<dd><p>The width of the gap between groups, as a fraction of the
+hexagon width, from 0 to 1, or a vector with one for each level of nested
+groups (outermost first). The hexagons along group borders are trimmed to
+make this gap, so they are slightly smaller than other hexagons, and a
+border between outer groups takes the largest gap of any level it
+separates. Without groups, there are no borders to trim.</p></dd>
 
 
 <dt id="arg-crs">crs<a class="anchor" aria-label="anchor" href="#arg-crs"></a></dt>
@@ -83,33 +88,32 @@ to <code>crs</code> with <code><a href="https://r-spatial.github.io/sf/reference
 for longitude/latitude input, to a Lambert azimuthal equal-area CRS
 centred on the data (<code>"+proj=laea +lat_0=... +lon_0=..."</code>).</p></dd>
 
-
-<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Not used. The groups of regions, and the gap between them, are
-now arguments of the layout, such as <code>layout_hierarchy(state, gap = 0.1)</code>.</p></dd>
-
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>For an sf object, <code>object</code> with its geometry replaced by hexagons, keeping
 all of its other columns and the order of its rows, so the hexagons can be
 joined to or compared with the original regions. For a geometry column, a
-geometry column of hexagons in the same order, so <code>hexmap()</code> can be used
-within <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">dplyr::mutate()</a></code> to add the hexagons as another geometry column.
+geometry column of hexagons in the same order, so <code>hexmap()</code> (without
+groups) can be used within <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">dplyr::mutate()</a></code> to add the hexagons as
+another geometry column.
 The hexagons are in the coordinate reference system they were made in.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Landmasses that are further apart than <code>island_gap</code> hexagon widths are
-tiled separately, with one hexagon for each region on that landmass. Their
-hexagons are separated by at least one empty hexagon, so islands such as
-Tasmania remain distinct from the mainland.</p>
+    <p>Landmasses that are far apart, such as distant islands, are tiled
+separately by the layout, with one hexagon for each region on that
+landmass and empty hexagons between landmasses, so that islands remain
+distinct. The layout's <code>island_gap</code> and <code>island_spacing</code> set which
+landmasses are separate and how far apart their hexagons are.</p>
 <p>The hexagons are arranged by <code>layout</code>, which also sets the groups of
 regions (e.g. states) to keep together, such as
-<code>layout_hierarchy(state)</code>. The hexagons of each group are kept contiguous,
-and a gap is cut along the borders between groups, so that each group is
-visually distinct. Groups can be nested, such as <code>layout_hierarchy(state / region)</code>, to keep regions together within each state. Groups usually need
-a very different area of hexagons than they cover on the map, so the map
+<code>layout_shape(state)</code>. The hexagons of each group are kept contiguous,
+and a gap of <code>gap</code> is cut along the borders between groups, so that each
+group is visually distinct. Groups are columns of the map, and selecting
+several columns nests them, such as <code>layout_shape(c(state, region))</code>, to
+keep regions together within each state. Groups usually need a very
+different area of hexagons than they cover on the map, so the map
 is distorted to fit them, and each layout distorts it differently. Without
 groups, all regions form a single group, so the layout only sets the shape
 of the hexagons and where regions are placed within them. See <a href="layouts.html">layouts</a>
@@ -156,8 +160,14 @@ equal areas on the ground. See <code><a href="../articles/projections.html">vign
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span> Barton   NSW   ALP   ((1400918 -3817828, 1279257 -3747587, 1279257 -3607104, …</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># \donttest{</span></span></span>
-<span class="r-in"><span><span class="co"># Keep the divisions of each state together (takes a few seconds)</span></span></span>
-<span class="r-in"><span><span class="va">election_hex</span> <span class="op">&lt;-</span> <span class="fu">hexmap</span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="layouts.html">layout_hierarchy</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># Keep the divisions of each state together (takes a few seconds). The</span></span></span>
+<span class="r-in"><span><span class="co"># borders between states are repaired at random, so set a seed to make the</span></span></span>
+<span class="r-in"><span><span class="co"># same map each time.</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2025</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">election_hex</span> <span class="op">&lt;-</span> <span class="fu">hexmap</span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="layout_shape.html">layout_shape</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># A wider gap between states</span></span></span>
+<span class="r-in"><span><span class="va">election_wide</span> <span class="op">&lt;-</span> <span class="fu">hexmap</span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="layout_shape.html">layout_shape</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span>, gap <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span></span>
@@ -168,15 +178,14 @@ equal areas on the ground. See <code><a href="../articles/projections.html">vign
 <span class="r-in"><span><span class="co"># \donttest{</span></span></span>
 <span class="r-in"><span><span class="co"># Hexagons made for a globe centred on Australia</span></span></span>
 <span class="r-in"><span><span class="va">globe</span> <span class="op">&lt;-</span> <span class="st">"+proj=ortho +lat_0=-25 +lon_0=134"</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="fu">hexmap</span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="layouts.html">layout_hierarchy</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span>, crs <span class="op">=</span> <span class="va">globe</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="fu">hexmap</span><span class="op">(</span><span class="va">election</span>, <span class="fu"><a href="layout_shape.html">layout_shape</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span>, crs <span class="op">=</span> <span class="va">globe</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">geom_sf</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="va">state</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">coord_sf</a></span><span class="op">(</span>crs <span class="op">=</span> <span class="va">globe</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="hexmap-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
-<span class="r-in"><span><span class="co"># \donttest{</span></span></span>
-<span class="r-in"><span><span class="co"># Add the hexagons as a second geometry column, alongside the regions</span></span></span>
-<span class="r-in"><span><span class="va">election</span> <span class="op">&lt;-</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="va">election</span>, hex <span class="op">=</span> <span class="fu">hexmap</span><span class="op">(</span><span class="va">geometry</span>, <span class="fu"><a href="layouts.html">layout_hierarchy</a></span><span class="op">(</span><span class="va">state</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="co"># }</span></span></span>
+<span class="r-in"><span><span class="co"># Add the hexagons (without groups) as a second geometry column, alongside</span></span></span>
+<span class="r-in"><span><span class="co"># the regions</span></span></span>
+<span class="r-in"><span><span class="va">election</span> <span class="op">&lt;-</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="va">election</span>, hex <span class="op">=</span> <span class="fu">hexmap</span><span class="op">(</span><span class="va">geometry</span><span class="op">)</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
